@@ -4,9 +4,9 @@
 
 **Ensaie como dois monitores externos e os periféricos compartilhados passam entre Linux e macOS.** A CLI em Python planeja e simula as transições. Ela não troca hardware, não mexe na tela interna, não instala serviço em segundo plano nem oferece agente Windows.
 
-[![Animação do DualDesk KVM com selo SIMULATION • NO HARDWARE](../demo/poster.png)](../demo/demo.mp4)
+<a href="../demo/demo.mp4"><picture><source type="image/webp" srcset="../demo/demo.webp"><img src="../demo/demo-50fps.gif" alt="Animação do DualDesk KVM com selo SIMULATION • NO HARDWARE" width="960"></picture></a>
 
-[Assista à simulação de 14 segundos](../demo/demo.mp4) · [Notas da demo](../demo/README.md)
+[Assista à simulação de 14 segundos (MP4, 60 fps)](../demo/demo.mp4) · [Quadro estático](../demo/poster.png) · [Notas da demo](../demo/README.md)
 
 ## Perfis
 

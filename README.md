@@ -4,9 +4,9 @@
 
 **Rehearse how two external monitors and shared peripherals move between Linux and macOS.** This Python CLI plans and simulates the transitions. It does not switch hardware, target the built-in display, install a background service, or support a Windows agent.
 
-[![DualDesk KVM animation labeled SIMULATION • NO HARDWARE](demo/poster.png)](demo/demo.mp4)
+<a href="demo/demo.mp4"><picture><source type="image/webp" srcset="demo/demo.webp"><img src="demo/demo-50fps.gif" alt="DualDesk KVM animation labeled SIMULATION • NO HARDWARE" width="960"></picture></a>
 
-[Watch the 14-second simulation](demo/demo.mp4) · [Demo notes](demo/README.md)
+[Watch the 14-second simulation (MP4, 60 fps)](demo/demo.mp4) · [Still frame](demo/poster.png) · [Demo notes](demo/README.md)
 
 ## Profiles
 
