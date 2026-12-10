@@ -1,6 +1,6 @@
 # Origin and license inventory
 
-The [MIT license](LICENSE) covers the original DualDesk KVM code, tests, tools, fixtures, packaging, CI, documentation and [concept animation](demo/README.md), including its original HTML, artwork and the three rendered media files. DualDesk KVM is unofficial and is not affiliated with Logitech, Apple, Deskflow or monitor vendors. Product names identify systems or features; their trademarks are not licensed here.
+The [MIT license](LICENSE) covers the original DualDesk KVM code, tests, tools, fixtures, packaging, CI, documentation and [concept animation](demo/README.md), including its original HTML, artwork and the rendered media files (MP4, poster, WebP, GIF and APNG). DualDesk KVM is unofficial and is not affiliated with Logitech, Apple, Deskflow or monitor vendors. Product names identify systems or features; their trademarks are not licensed here.
 
 - The Python package is a new implementation with no runtime dependencies outside the standard library. Existing arrival contracts informed field semantics and safety checks. Public fixtures, EDIDs, channel maps, peers and display models are synthetic. No legacy implementation, device trace, private map, installer or service configuration ships here.
 - The CLI calls separately installed tools and system APIs: OpenSSH, Linux DRM/sysfs, `ddcutil`, macOS CoreGraphics and `sysctl`. Setuptools, pipx and the GitHub Actions named in the workflow are also separate and retain their respective licenses. This repository does not bundle them.
