@@ -51,13 +51,41 @@ provar e declarar.
 ## API JSON estável
 
 - Estado (`status`, `simulate`, `rpc`): chaves `desk`, `hardware_confirmed`,
-  `last`, `mode`, `revision`, `source`, `status` — iguais às do Python
+  `last`, `mode`, `revision`, `source`, `status`: iguais às do Python
   (`core/tests/api.rs` fixa as chaves).
 - Eventos (`edge-replay`): `{"api": "dualdesk-events/v1", "events": [...],
   "frames_sent", "hardware", "hardware_confirmed"}`; tipos `edge-fire`,
   `change-host` (com `frame` e `receipt`), `blocked`, `inactive`.
 - `Detector::snapshot()`: `dwell_since`, `edge`, `fired_at`, `last_t`, `state`
   (`wait-interior` | `ready` | `dwelling` | `latched`).
+
+## Matriz de plataformas (provada pela CI)
+
+Workflow `.github/workflows/rust.yml`, toolchain Rust `1.94.1` pinado, `--locked`
+em tudo. Resultado do run 48676349564 (commit fe24310); a coluna "Prova" só
+diz o que o runner executou, não o que se espera de outros ambientes.
+
+| Alvo | Runner | fmt | clippy `-D warnings` | `cargo test --workspace` | `build --release` + fumaça do binário |
+|---|---|---|---|---|---|
+| Linux x86_64 (`x86_64-unknown-linux-gnu`) | `ubuntu-latest` | ok | ok | 88 de 88 | ok (ELF x86-64) |
+| macOS arm64 (`aarch64-apple-darwin`) | `macos-latest` | ok | ok | 88 de 88 | ok (Mach-O arm64) |
+| macOS Intel (`x86_64-apple-darwin`) | `macos-15-intel` | ok | ok | 88 de 88 | ok (Mach-O x86_64) |
+| Linux, MSRV `1.89.0` (`rust-version`) | `ubuntu-latest` | n/a | n/a | 88 de 88 | n/a |
+
+- Os mesmos 88 testes rodam nos quatro ambientes, sem `cfg` por plataforma e sem
+  testes ignorados. Inclui o IPC Hyprland contra compositor falso (socket Unix) e
+  a paridade com o Python (`parity.rs`, que roda `python3 -m dualdesk` do
+  runner; no macOS levou 2 s, então não foi pulado).
+- A fumaça roda `doctor`, `plan all-mac`, `simulate split`, `status` e exige que
+  `apply all-linux` saia com erro. `doctor` no macOS não acha `ddcutil`.
+- Cada job envia o binário `dualdesk` e o `.sha256` como artifact
+  (`dualdesk-linux-x86_64`, `dualdesk-macos-aarch64`, `dualdesk-macos-x86_64`,
+  14 dias). São binários de CI, sem assinatura e sem notarização.
+- `macos-13` foi aposentado pelo GitHub; o Intel usa `macos-15-intel`.
+
+O que isto **não** prova: nenhum acesso a hardware, a DDC, ao Quartz real, ao
+hidraw ou a Hyprland real, em nenhuma plataforma. "Compila e passa nos testes
+offline" não é "funciona no desktop". Windows e Linux aarch64 não são testados.
 
 ## Sem prova
 
