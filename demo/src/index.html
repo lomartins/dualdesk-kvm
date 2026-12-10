@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DualDesk KVM — concept demo</title>
+<style>
+  :root{
+    --bg:#08090b; --panel:#101216; --line:#232730; --text:#eceef2; --dim:#a3aab8;
+    --lin:#3fd68a; --mac:#b69cff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;background:var(--bg);overflow:hidden}
+  body{font-family:'Inter','DejaVu Sans','Liberation Sans',Arial,sans-serif;color:var(--text)}
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;background:
+    radial-gradient(900px 520px at 50% 40%, #12151b 0%, #08090b 70%)}
+  .abs{position:absolute}
+  /* header */
+  #title{left:100px;top:56px;font-size:64px;font-weight:700;letter-spacing:-1px}
+  #title span{color:var(--dim);font-weight:500}
+  #tag{left:102px;top:136px;font-size:28px;color:var(--dim);font-weight:400}
+  /* mode pill */
+  #pillbox{left:1320px;top:70px;width:500px;height:64px}
+  .pill{position:absolute;right:0;top:0;height:64px;padding:0 28px;border-radius:32px;border:2px solid;
+    display:flex;align-items:center;gap:14px;font-size:28px;font-weight:600;letter-spacing:2px;background:#0d0f13;opacity:0}
+  .pill i{width:16px;height:16px;border-radius:8px;display:block}
+  #p-lin{border-color:var(--lin);color:var(--lin);opacity:1}
+  #p-lin i{background:var(--lin)}
+  #p-split{border-color:#5a5f6e;color:var(--text)}
+  #p-split i.l{background:var(--lin)} #p-split i.m{background:var(--mac)}
+  #p-split i{margin-right:-6px}
+  #p-mac{border-color:var(--mac);color:var(--mac)}
+  #p-mac i{background:var(--mac)}
+  /* monitors */
+  .mon{width:560px;height:315px;top:230px;border-radius:18px;border:4px solid var(--lin);background:#050607;overflow:hidden;
+    box-shadow:0 0 60px -20px var(--lin)}
+  #mL{left:350px} #mR{left:1010px}
+  .mon .glow{position:absolute;inset:-4px;border-radius:18px}
+  .desk{position:absolute;inset:0;opacity:0}
+  .desk.lin{opacity:1;background:#0c1a14}
+  .desk.mac{background:#17132a}
+  .bar{position:absolute;left:0;right:0;top:0;height:26px}
+  .lin .bar{background:#143324} .mac .bar{background:#241d44}
+  .win{position:absolute;border-radius:6px}
+  .lin .win{background:#1c4a33;border:2px solid #2f8f60;border-radius:4px}
+  .mac .win{background:#2e2559;border:2px solid #6f5bc0;border-radius:12px}
+  .win.a{left:28px;top:58px;width:250px;height:170px}
+  .win.b{left:300px;top:90px;width:230px;height:190px}
+  .win.c{left:60px;top:200px;width:200px;height:90px}
+  .tag{position:absolute;right:20px;bottom:12px;font-size:22px;font-weight:600;letter-spacing:2px}
+  .lin .tag{color:var(--lin)} .mac .tag{color:var(--mac)}
+  .monlbl{font-size:20px;color:var(--dim);letter-spacing:2px;text-align:center;width:560px;top:196px}
+  /* hosts */
+  .host{width:300px;height:100px;top:700px;border-radius:16px;border:3px solid;background:var(--panel);
+    display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;letter-spacing:1px}
+  #hL{left:480px;border-color:var(--lin);color:var(--lin)}
+  #hM{left:1140px;border-color:var(--mac);color:var(--mac)}
+  /* laptop */
+  #lap{left:830px;top:640px;width:260px;height:150px;border-radius:12px 12px 4px 4px;border:3px solid #596070;background:#0d0f13}
+  #lapbase{left:800px;top:790px;width:320px;height:14px;border-radius:0 0 14px 14px;background:#2a2e38}
+  #lapscr{left:846px;top:656px;width:228px;height:118px;border-radius:6px;background:#161a21;border:1px solid #2c313c;
+    display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--dim);letter-spacing:1px;text-align:center;line-height:1.35}
+  /* keyboard */
+  #kb{left:610px;top:900px;width:700px;height:78px;border-radius:14px;background:var(--panel);border:2px solid var(--line)}
+  .k{position:absolute;top:14px;height:50px;border-radius:8px;background:#1a1d24;border:1px solid #2b303a}
+  #esk{left:700px;top:910px;width:240px;height:58px;border-radius:10px;border:2px solid #7a8190;background:#1c2028;
+    display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:var(--text);letter-spacing:1px}
+  #ring{left:700px;top:910px;width:240px;height:58px;border-radius:10px;border:3px solid var(--text);opacity:0}
+  #mouse{left:1352px;top:896px;width:56px;height:86px;border-radius:28px;background:var(--panel);border:2px solid var(--line)}
+  /* selection / event cards */
+  .card{left:710px;top:818px;width:500px;height:74px;border-radius:14px;border:2px solid var(--text);background:#14171d;opacity:0;
+    padding:8px 12px;font-size:24px;line-height:1.3;z-index:5;text-align:center}
+  .card b{display:block;font-size:20px;letter-spacing:2px}
+  .card em{font-style:normal;color:var(--dim)}
+  .card.ev{border-color:#f2c14e}.card.ev b{color:#f2c14e}
+  /* simulation badge */
+  #badge{left:102px;top:184px;height:38px;padding:0 16px;border-radius:20px;border:2px solid #f2c14e;color:#f2c14e;background:#17140a;
+    font-size:20px;font-weight:700;letter-spacing:1px;display:flex;align-items:center;white-space:nowrap}
+  .per{fill:none;stroke-width:5;stroke-linecap:round}
+  .per.lin{stroke:var(--lin)} .per.mac{stroke:var(--mac)}
+  #PB{opacity:0}
+  /* caption */
+  #capbox{left:160px;top:992px;width:1600px;height:44px}
+  .cap{position:absolute;left:0;top:0;width:1600px;text-align:center;font-size:32px;color:var(--text);opacity:0}
+  #c1{opacity:1}
+  #chip{right:40px;bottom:14px;font-size:20px;color:#a3aab8;letter-spacing:.5px}
+  svg{position:absolute;left:0;top:0}
+  .ghost{stroke:#1e222a;stroke-width:3;fill:none}
+  .live{fill:none;stroke-width:5;stroke-linecap:butt;stroke-dasharray:1 2;stroke-dashoffset:0}
+  .live.lin{stroke:var(--lin)} .live.mac{stroke:var(--mac)}
+  .live.off{opacity:0;stroke-dashoffset:1}
+</style>
+</head>
+<body>
+<div id="stage" data-composition-id="dualdesk-demo" data-start="0" data-duration="14" data-width="1920" data-height="1080">
+
+  <div id="title" class="abs">DualDesk <span>KVM</span></div>
+  <div id="tag" class="abs">One desk. Two computers. One switch.</div>
+  <div id="badge" class="abs">SIMULATION • NO HARDWARE</div>
+
+  <div id="pillbox" class="abs">
+    <div class="pill" id="p-lin"><i></i>BOTH LINUX</div>
+    <div class="pill" id="p-split"><i class="l"></i><i class="m"></i>&nbsp;SPLIT · LINUX | MAC</div>
+    <div class="pill" id="p-mac"><i></i>BOTH MAC</div>
+  </div>
+
+  <!-- connectors -->
+  <svg width="1920" height="1080" viewBox="0 0 1920 1080">
+    <path class="ghost" d="M630 700 L630 545"/>
+    <path class="ghost" d="M630 700 C630 585 1290 595 1290 545"/>
+    <path class="ghost" d="M1290 700 C1290 585 630 595 630 545"/>
+    <path class="ghost" d="M1290 700 L1290 545"/>
+    <path id="LL" class="live lin"     pathLength="1" d="M630 700 L630 545"/>
+    <path id="LR" class="live lin"     pathLength="1" d="M630 700 C630 585 1290 595 1290 545"/>
+    <path id="ML" class="live mac off" pathLength="1" d="M1290 700 C1290 585 630 595 630 545"/>
+    <path id="MR" class="live mac off" pathLength="1" d="M1290 700 L1290 545"/>
+    <path id="PA" class="per lin" d="M690 900 L640 803"/>
+    <path id="PB" class="per mac" d="M1230 900 L1290 803"/>
+  </svg>
+
+  <div id="mL" class="abs mon">
+    <div class="desk lin" id="mLl"><div class="bar"></div><div class="win a"></div><div class="win b"></div><div class="win c"></div><div class="tag">LINUX</div></div>
+    <div class="desk mac" id="mLm"><div class="bar"></div><div class="win a"></div><div class="win b"></div><div class="win c"></div><div class="tag">MAC</div></div>
+  </div>
+  <div id="mR" class="abs mon">
+    <div class="desk lin" id="mRl"><div class="bar"></div><div class="win a"></div><div class="win b"></div><div class="win c"></div><div class="tag">LINUX</div></div>
+    <div class="desk mac" id="mRm"><div class="bar"></div><div class="win a"></div><div class="win b"></div><div class="win c"></div><div class="tag">MAC</div></div>
+  </div>
+  <div class="abs monlbl" style="left:350px">EXTERNAL DISPLAY 1</div>
+  <div class="abs monlbl" style="left:1010px">EXTERNAL DISPLAY 2</div>
+
+  <div id="hL" class="abs host">Linux PC</div>
+  <div id="hM" class="abs host">Mac</div>
+
+  <div id="lap" class="abs"></div><div id="lapscr" class="abs">Notebook<br>internal display<br>stays on</div><div id="lapbase" class="abs"></div>
+
+  <div id="kb" class="abs"></div>
+  <div id="ring" class="abs"></div><div id="esk" class="abs">Easy-Switch</div>
+  <div id="mouse" class="abs"></div>
+  <div id="k1" class="abs card"><b>PROFILE SELECTED · SIMULATED</b><em>split → Linux | Mac</em></div>
+  <div id="k2" class="abs card ev"><b>EASY-SWITCH KEY EVENT · SPLIT</b><em>peripherals only · video unchanged</em></div>
+  <div id="k3" class="abs card"><b>PROFILE SELECTED · SIMULATED</b><em>all-mac → Mac | Mac</em></div>
+  <div id="k4" class="abs card"><b>PROFILE SELECTED · SIMULATED</b><em>all-linux → Linux | Linux</em></div>
+
+  <div id="capbox" class="abs">
+    <div class="cap" id="c1">Simulação: os dois monitores externos no perfil all-linux.</div>
+    <div class="cap" id="c2">Perfil split: Linux à esquerda, Mac à direita.</div>
+    <div class="cap" id="c2b">No split, o Easy-Switch move só teclado e mouse. O vídeo não muda.</div>
+    <div class="cap" id="c3">Perfil all-mac: os dois monitores externos no Mac.</div>
+    <div class="cap" id="c4">Perfil all-linux de novo. O notebook mantém a tela interna.</div>
+  </div>
+
+  <div id="chip" class="abs">Concept demo / Animação ilustrativa</div>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    const NR = { immediateRender: false };
+    const LIN = "#3fd68a", MAC = "#b69cff";
+
+    function pill(t, from, to){
+      tl.to(from, { opacity: 0, duration: .2, ease: "power1.in", ...NR }, t);
+      tl.to(to,   { opacity: 1, duration: .3, ease: "power1.out", ...NR }, t + .2);
+    }
+    function cap(t, from, to){
+      tl.to(from, { opacity: 0, y: -8, duration: .35, ease: "power2.in", ...NR }, t);
+      tl.fromTo(to, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .45, ease: "power2.out", immediateRender: false }, t + .35);
+      tl.set(from, { y: 0 }, t + .4);
+    }
+    function select(t, id){ // explicit profile selection card (no key press)
+      tl.fromTo(id, { opacity: 0, y: 30, scale: .9 }, { opacity: 1, y: 0, scale: 1, duration: .35, ease: "power3.out", immediateRender: false }, t);
+      tl.to(id, { opacity: 0, y: -14, duration: .35, ease: "power1.in", ...NR }, t + 1.3);
+      tl.set(id, { y: 0, scale: 1 }, t + 1.7);
+    }
+    function easy(t, id){ // Easy-Switch key event: only used inside split
+      tl.to("#esk", { scale: .94, borderColor: "#eceef2", backgroundColor: "#2a303b", duration: .15, ease: "power2.out", ...NR }, t);
+      tl.to("#esk", { scale: 1, borderColor: "#7a8190", backgroundColor: "#1c2028", duration: .35, ease: "back.out(2)", ...NR }, t + .2);
+      tl.fromTo("#ring", { opacity: .9, scale: 1 }, { opacity: 0, scale: 1.35, duration: .7, ease: "power2.out", immediateRender: false }, t + .1);
+      tl.fromTo(id, { opacity: 0, y: 30, scale: .9 }, { opacity: 1, y: 0, scale: 1, duration: .35, ease: "power3.out", immediateRender: false }, t + .1);
+      tl.to(id, { opacity: 0, y: -14, duration: .35, ease: "power1.in", ...NR }, t + 1.9);
+      tl.set(id, { y: 0, scale: 1 }, t + 2.3);
+    }
+    function per(t, from, to){ // peripheral link moves; video connectors untouched
+      tl.to(from, { opacity: 0, duration: .3, ease: "power1.in", ...NR }, t);
+      tl.to(to,   { opacity: 1, duration: .4, ease: "power1.out", ...NR }, t + .25);
+    }
+    function drawOn(id, t){
+      tl.set(id, { opacity: 1, strokeDashoffset: 1 }, t);
+      tl.to(id, { strokeDashoffset: 0, duration: .7, ease: "power2.inOut", ...NR }, t);
+    }
+    function drawOff(id, t){
+      tl.to(id, { strokeDashoffset: -1, duration: .6, ease: "power2.inOut", ...NR }, t);
+      tl.set(id, { opacity: 0, strokeDashoffset: 1 }, t + .62);
+    }
+    function desk(mon, to, t){ // mon 'mL'|'mR', to 'lin'|'mac'
+      const on  = "#" + mon + (to === "lin" ? "l" : "m");
+      const off = "#" + mon + (to === "lin" ? "m" : "l");
+      const col = to === "lin" ? LIN : MAC;
+      tl.set(on,  { zIndex: 2 }, t); tl.set(off, { zIndex: 1 }, t);
+      tl.fromTo(on, { opacity: 1, clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: .75, ease: "power2.inOut", immediateRender: false }, t);
+      tl.set(off, { opacity: 0 }, t + .78);
+      tl.set(on, { clipPath: "none" }, t + .78);
+      const m = "#" + mon;
+      tl.to(m, { borderColor: col, boxShadow: "0 0 60px -20px " + col, duration: .7, ease: "power2.inOut", ...NR }, t);
+    }
+
+    // T1: select split (explicit), displays then follow; peripherals stay on Linux
+    select(2.4, "#k1");
+    pill(3.2, "#p-lin", "#p-split"); cap(3.2, "#c1", "#c2");
+    drawOff("#LR", 3.2); drawOn("#MR", 3.2); desk("mR", "mac", 3.2);
+    // Beat: Easy-Switch key inside split moves peripherals only; video + lines identical
+    cap(5.6, "#c2", "#c2b");
+    easy(5.5, "#k2");
+    per(6.1, "#PA", "#PB");
+    // T2: select all-mac
+    select(8.0, "#k3");
+    pill(8.8, "#p-split", "#p-mac"); cap(8.8, "#c2b", "#c3");
+    drawOff("#LL", 8.8); drawOn("#ML", 8.8); desk("mL", "mac", 8.8);
+    // T3: select all-linux (loop point)
+    select(10.9, "#k4");
+    pill(11.7, "#p-mac", "#p-lin"); cap(11.7, "#c3", "#c4");
+    drawOff("#MR", 11.7); drawOff("#ML", 11.7);
+    drawOn("#LL", 11.7); drawOn("#LR", 11.7);
+    desk("mL", "lin", 11.7); desk("mR", "lin", 11.85);
+    per(12.3, "#PB", "#PA");
+    // loop seam
+    cap(13.1, "#c4", "#c1");
+
+    window.__timelines["dualdesk-demo"] = tl;
+  </script>
+</div>
+</body>
+</html>

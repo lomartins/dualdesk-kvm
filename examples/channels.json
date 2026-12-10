@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "channels": {
+    "keyboard": {"linux": 2, "mac": 3},
+    "mouse": {"linux": 1, "mac": 2}
+  }
+}

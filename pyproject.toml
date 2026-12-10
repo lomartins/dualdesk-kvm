@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dualdesk-kvm"
+version = "0.1.0a1"
+description = "Rehearse dual-monitor KVM profiles without switching hardware"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+classifiers = ["Development Status :: 3 - Alpha", "Operating System :: POSIX :: Linux", "Operating System :: MacOS :: MacOS X"]
+
+[project.urls]
+Repository = "https://github.com/lomartins/dualdesk-kvm"
+
+[project.scripts]
+dualdesk = "dualdesk.__main__:main"
+
+[tool.setuptools]
+packages = ["dualdesk"]
+include-package-data = false
