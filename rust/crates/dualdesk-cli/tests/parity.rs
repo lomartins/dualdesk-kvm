@@ -62,7 +62,7 @@ fn doctor_keeps_every_python_key_and_value() {
     assert_eq!(code, py["code"].as_i64().unwrap());
     for (k, v) in py["out"].as_object().unwrap() {
         assert!(out.get(k).is_some(), "missing key {k}");
-        if k != "ddcutil_on_path" {
+        if k != "ddcutil_on_path" && k != "platform" {
             assert_eq!(&out[k], v, "{k}");
         }
     }

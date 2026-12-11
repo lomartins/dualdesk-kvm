@@ -122,10 +122,14 @@ check_rust_lib() {
   log "architectures: $(lipo -archs "$lib")"
   for a in arm64 x86_64; do
     lipo "$lib" -verify_arch "$a" || die "$a slice missing in $lib"
-    got=$(nm -gUj -arch "$a" "$lib" 2>/dev/null | grep '^_dd_' | sort -u | tr '\n' ' ')
-    [ "$got" = "_dd_free_string _dd_plan_json _dd_status_json " ] \
-      || die "$a: unexpected C ABI symbols: $got"
-    if nm -uj -arch "$a" "$lib" 2>/dev/null | grep -q '^_IOHID'; then
+    # grep exits 1 on no match; keep set -e/pipefail from killing the script
+    # silently so the die message below can show what nm actually printed.
+    got=$( { nm -gUj -arch "$a" "$lib" 2>&1 || true; } | { grep '^_dd_' || true; } | sort -u | tr '\n' ' ')
+    if [ "$got" != "_dd_free_string _dd_plan_json _dd_status_json " ]; then
+      nm -gUj -arch "$a" "$lib" 2>&1 | head -20 >&2 || true
+      die "$a: unexpected C ABI symbols: '$got'"
+    fi
+    if { nm -uj -arch "$a" "$lib" 2>/dev/null || true; } | grep -q '^_IOHID'; then
       die "$a: libdualdesk_ffi.a references IOHID symbols; it must not reach hardware"
     fi
   done
