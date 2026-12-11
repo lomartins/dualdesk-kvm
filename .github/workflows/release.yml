@@ -282,8 +282,11 @@ jobs:
           tap="$(brew --repository dualdesk-ci/local)"
           mkdir -p "$tap/Casks"
           cp "$RUNNER_TEMP/cask/Casks/dualdesk.rb" "$tap/Casks/dualdesk.rb"
+          # Homebrew refuses to load casks from a tap it has not been told to trust.
+          brew trust dualdesk-ci/local
           brew style --cask dualdesk-ci/local/dualdesk
-          brew audit --cask --strict dualdesk-ci/local/dualdesk || echo "::warning::brew audit reported issues (see log); the release URL does not exist before publishing"
+          # Offline audit only: the release URL does not exist before publishing.
+          brew audit --cask --strict dualdesk-ci/local/dualdesk
           python3 scripts/release/make-cask.py --version "$VERSION" --dmg "$RUNNER_TEMP/mac/$NAME.dmg" \
             --url "file://$RUNNER_TEMP/mac/$NAME.dmg" --out "$tap/Casks/dualdesk.rb"
           brew install --cask dualdesk-ci/local/dualdesk
