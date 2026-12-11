@@ -12,6 +12,9 @@ on:
   pull_request:
     paths:
       - 'scripts/macos/**'
+      - 'macos/**'
+      - 'rust/crates/dualdesk-ffi/**'
+      - 'rust/crates/dualdesk-core/**'
       - '.github/workflows/release-macos.yml'
   workflow_dispatch:
   workflow_call:
@@ -67,6 +70,40 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
+  macos-app:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (tag resolved via GitHub API, actions/checkout)
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          swift --version
+          xcodebuild -version
+      - name: cargo test dualdesk-ffi
+        working-directory: rust
+        run: cargo test -p dualdesk-ffi --locked
+      - name: Build DualDesk.app (cargo, lipo, symbol check, universal swift build, ad-hoc codesign)
+        run: ./scripts/macos/build-app.sh --out "$RUNNER_TEMP/app"
+      - name: Swift unit tests (DualDeskKit; Rust library already built above)
+        working-directory: macos
+        run: swift test
+      - name: Inspect the bundle
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/app/DualDesk.app"
+          codesign --verify --strict --verbose=2 "$app"
+          plutil -lint "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist" | grep -qx true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" | grep -qx dev.luisamartins.dualdesk
+          lipo -archs "$app/Contents/MacOS/DualDesk"
+          for a in arm64 x86_64; do vtool -arch "$a" -show-build "$app/Contents/MacOS/DualDesk" | grep -E 'minos|sdk'; done
+          nm -gUj -arch arm64 rust/target/universal-apple-darwin/release/libdualdesk_ffi.a | grep '^_dd_' | sort -u
+          ! otool -L "$app/Contents/MacOS/DualDesk" | grep -i 'libdualdesk'
+
   macos-dmg:
     runs-on: macos-latest
     timeout-minutes: 30
