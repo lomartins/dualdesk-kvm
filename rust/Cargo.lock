@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "dualdesk-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "dualdesk-core",
  "dualdesk-hidpp",
@@ -72,7 +72,7 @@ dependencies = [
 
 [[package]]
 name = "dualdesk-core"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "rustix",
  "serde",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "dualdesk-hidpp"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -91,7 +91,7 @@ dependencies = [
 
 [[package]]
 name = "dualdesk-release"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "dualdesk-transport"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "dualdesk-hidpp",
  "rustix",
