@@ -483,3 +483,30 @@ error: test failed, to rerun pass `-p dualdesk-transport --test isolation`
 ```
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 ```
+
+### RED — cli: wayle indicator (classify, target, status, toggle)
+
+`cargo test --offline -p dualdesk-cli --test wayle` → exit 101
+
+```
+test read_state_requires_exit_zero_and_json ... FAILED
+test states ... FAILED
+test status_json_has_exactly_alt_text_tooltip ... FAILED
+test target_selection ... FAILED
+test texts_and_tooltips_are_the_pt_br_ui_strings ... FAILED
+test toggle_moves_to_the_other_host_and_refuses_when_unknown ... FAILED
+thread 'read_state_requires_exit_zero_and_json' (66210) panicked at crates/dualdesk-cli/src/wayle.rs:35:5:
+thread 'states' (66211) panicked at crates/dualdesk-cli/src/wayle.rs:26:5:
+thread 'status_json_has_exactly_alt_text_tooltip' (66212) panicked at crates/dualdesk-cli/src/wayle.rs:40:5:
+thread 'target_selection' (66213) panicked at crates/dualdesk-cli/src/wayle.rs:31:5:
+thread 'texts_and_tooltips_are_the_pt_br_ui_strings' (66214) panicked at crates/dualdesk-cli/src/wayle.rs:26:5:
+thread 'toggle_moves_to_the_other_host_and_refuses_when_unknown' (66215) panicked at crates/dualdesk-cli/src/wayle.rs:45:5:
+```
+
+### GREEN — cli: wayle indicator
+
+`cargo test --offline -p dualdesk-cli --test wayle` → exit 0
+
+```
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```

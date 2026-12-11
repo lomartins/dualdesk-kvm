@@ -41,7 +41,11 @@ fn state_commands_print_the_same_json_as_the_python_cli() {
             .map(|a| a.as_str().unwrap().to_string())
             .collect();
         let (code, out) = run(&dir, &args);
-        assert_eq!((code, &out), (e["code"].as_i64().unwrap(), &e["out"]), "{args:?}");
+        assert_eq!(
+            (code, &out),
+            (e["code"].as_i64().unwrap(), &e["out"]),
+            "{args:?}"
+        );
         compared += 1;
     }
     assert_eq!(compared, 17);
