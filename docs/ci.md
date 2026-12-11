@@ -24,7 +24,7 @@ pull_request / push main / merge_group
 pull_request touching scripts/macos, scripts/linux or release-macos.yml
   release-macos.yml: macos-dmg (+ experimental Linux-built images, never shipped)
 
-tag v*  or  workflow_dispatch (dry_run=true by default)
+tag v*  |  workflow_dispatch (dry_run=true by default)  |  push release-dry-run/** (always dry)
         |
         v
   release.yml
@@ -96,7 +96,9 @@ cargo test --workspace --locked
    must pass. Mapping: `aN` = `-alpha.N`, `bN` = `-beta.N`, `rcN` = `-rc.N`.
 2. Merge through a PR; wait for `ci-gate` on main.
 3. Optional rehearsal: Actions > release > Run workflow on `main` with
-   `dry_run` checked. Download the `release-dist-*` artifact and inspect it.
+   `dry_run` checked, or push the commit to a `release-dry-run/<name>`
+   branch (always a dry run; works before `release.yml` is on main).
+   Download the `release-dist-*` artifact and inspect it.
 4. Tag the merge commit and push the tag:
    `git tag -a v0.2.0b1 -m "DualDesk KVM 0.2.0b1" <sha> && git push origin v0.2.0b1`
 5. `release.yml` builds, attests and creates a **draft** release, marked
@@ -170,7 +172,8 @@ O diagrama acima vale igual. Resumo:
   macOS Intel, mais MSRV 1.89). O job `ci-gate` depende de todos, roda com
   `if: always()` e falha se algum falhou, foi cancelado, estourou o tempo ou
   foi pulado. É o **único** check obrigatório.
-- `release.yml` roda em tag `v*` ou manualmente (`dry_run=true` por padrão).
+- `release.yml` roda em tag `v*`, manualmente (`dry_run=true` por padrão) ou
+  em push para `release-dry-run/**` (sempre dry run).
   Confere tag = `pyproject.toml` = `rust/Cargo.toml`, exige `ci-gate` verde
   para o mesmo SHA (espera até 40 min), constrói wheel e sdist, binários
   Linux musl (x86_64 e aarch64), o .dmg universal (chamando
@@ -208,7 +211,9 @@ Os mesmos comandos da seção em inglês: `actionlint`, `shellcheck
    `python3 scripts/release/version.py check`.
 2. Fazer merge por PR e esperar o `ci-gate` verde na main.
 3. Ensaio opcional: Actions > release > Run workflow na `main`, com
-   `dry_run` marcado. Baixar o artifact `release-dist-*` e conferir.
+   `dry_run` marcado, ou empurrar o commit para uma branch
+   `release-dry-run/<nome>` (sempre dry run; funciona antes de o
+   `release.yml` estar na main). Baixar o artifact `release-dist-*` e conferir.
 4. Criar a tag anotada no commit do merge e empurrar:
    `git tag -a v0.2.0b1 -m "DualDesk KVM 0.2.0b1" <sha> && git push origin v0.2.0b1`.
 5. O `release.yml` cria o release em rascunho.

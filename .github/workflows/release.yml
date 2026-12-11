@@ -4,6 +4,9 @@ name: release
 # a DRAFT GitHub release. Publishing the draft is always a manual click.
 #
 #   push tag v*            -> full run, draft release (prerelease if a/b/rc)
+#   push release-dry-run/* -> always a dry run. Lets a branch rehearse the
+#                             whole pipeline before this file is on main
+#                             (workflow_dispatch only sees default-branch files).
 #   workflow_dispatch      -> dry_run=true (default): build everything, upload a
 #                             workflow artifact, create NO release and NO
 #                             attestation. dry_run=false only works when the
@@ -21,6 +24,7 @@ name: release
 on:
   push:
     tags: ['v*']
+    branches: ['release-dry-run/**']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -70,7 +74,8 @@ jobs:
               dry=false
             fi
           else
-            if [ "$DRY_RUN_INPUT" != "true" ]; then
+            # Branches never release. Only an explicit dry_run=false is an error.
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN_INPUT" != "true" ]; then
               echo "::error::a real release must start from a tag ref (v<version>); use dry_run=true on branches"
               exit 1
             fi
