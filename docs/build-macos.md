@@ -1,6 +1,6 @@
 # Build on macOS
 
-[Português (Brasil)](build-macos.pt-BR.md) · [Install](install.md) · [Rust core notes](rust-core.md)
+[Install](install.md) · [Rust core notes](rust-core.md)
 
 This builds the Rust core (`rust/`, crates `dualdesk-core`, `dualdesk-hidpp`, `dualdesk-cli`) into the `dualdesk` binary. It is a preview: `apply` is always blocked and no hardware is opened.
 
@@ -18,7 +18,6 @@ This builds the Rust core (`rust/`, crates `dualdesk-core`, `dualdesk-hidpp`, `d
    rustup update stable
    rustc --version
    ```
-3. `python3` is optional; the parity test uses it and skips without it.
 
 ## Build
 
@@ -70,4 +69,4 @@ Use this if no `.dmg` is published. A `.dmg` needs macOS tools (`lipo`, `hdiutil
 scripts/macos/build-dmg.sh --out dist
 ```
 
-It writes `dist/DualDesk-KVM-<version>-macos-universal.dmg` and `dist/DualDesk-KVM-<version>-macos-universal.dmg.sha256`, ad-hoc signed and not notarized. Volume contents, flags (`--codesign`, `--notarize`, `--version`) and the experimental Linux route are in [docs/macos-dmg.md](macos-dmg.md). The result triggers Gatekeeper; see [Gatekeeper](install.md#gatekeeper-and-notarization).
+It writes `dist/DualDesk-KVM-<version>-macos-universal.dmg` and `dist/DualDesk-KVM-<version>-macos-universal.dmg.sha256`, ad-hoc signed and not notarized. Volume contents, flags (`--codesign`, `--notarize`, `--version`) are in [docs/macos-dmg.md](macos-dmg.md). The result triggers Gatekeeper; see [Gatekeeper](install.md#gatekeeper-and-notarization).

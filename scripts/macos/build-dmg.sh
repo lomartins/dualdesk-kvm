@@ -202,15 +202,6 @@ Unsigned build
 
 Source, license and checks: https://github.com/lomartins/dualdesk-kvm (MIT)
 
-----------------------------------------------------------------------------
-DualDesk KVM ${VERSION} para macOS (prévia de linha de comando)
-
-Binário universal (Apple Silicon + Intel) da CLI \`dualdesk\`. Planeja e
-simula; não troca hardware (\`dualdesk apply\` sempre sai com 2). Ainda não há
-interface gráfica: DualDesk.app só explica isso e pode instalar a CLI.
-Instalação sem sudo: /Volumes/"${VOLNAME}"/install.sh
-Build não assinada: o Gatekeeper pode bloquear; o install.sh confere o
-SHA-256 e tira a quarentena só do arquivo instalado.
 EOF
 }
 
