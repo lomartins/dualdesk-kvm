@@ -1,0 +1,225 @@
+name: release-macos
+
+# Builds the macOS .dmg on a real macOS runner (the official route), checks it
+# with hdiutil, and uploads it as a workflow artifact. Only a pushed tag v*
+# attaches the files to a GitHub release, and that release is created as a
+# DRAFT when it does not exist yet: publishing stays a manual decision.
+#
+# The linux-cross-* jobs are an experiment (never run on tags): build the
+# same image on Ubuntu with cargo-zigbuild + xorriso + libdmg-hfsplus, then
+# let a macOS runner judge it. They do not feed any release.
+
+on:
+  push:
+    branches: [main, 'feature/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: '11.0'
+  CARGO_TERM_COLOR: never
+
+jobs:
+  macos-dmg:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (tag resolved via GitHub API, actions/checkout)
+
+      - name: Version from rust/Cargo.toml (tag must match)
+        id: version
+        run: |
+          set -euo pipefail
+          v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' rust/Cargo.toml | head -n 1)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "${GITHUB_REF_NAME#v}" != "$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match rust/Cargo.toml version $v"
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "name=DualDesk-KVM-$v-macos-universal" >> "$GITHUB_OUTPUT"
+
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          xcode-select -p
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustc -V
+          cargo -V
+
+      - name: cargo test --workspace
+        working-directory: rust
+        run: cargo test --workspace --locked
+
+      - name: Build universal binary and .dmg
+        env:
+          # From rust/Cargo.toml; build-dmg.sh rejects anything outside [A-Za-z0-9._+-].
+          DUALDESK_VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/macos/build-dmg.sh --out "$RUNNER_TEMP/dist"
+
+      - name: Inspect the image
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          echo "size_bytes=$(stat -f%z "$NAME.dmg")"
+          file "$NAME.dmg"
+          shasum -a 256 -c "$NAME.dmg.sha256"
+          hdiutil imageinfo "$NAME.dmg" | grep -E '^(Format|Format Description|Checksum Type|Partition Information|Size Information)|Compressed|Total Bytes|Class Name' || true
+          hdiutil verify "$NAME.dmg"
+          mnt="$RUNNER_TEMP/mnt"
+          mkdir -p "$mnt"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$NAME.dmg"
+          trap 'hdiutil detach "$mnt" || true' EXIT
+          ls -la "$mnt" "$mnt/DualDesk.app/Contents" "$mnt/DualDesk.app/Contents/MacOS"
+          (cd "$mnt" && shasum -a 256 -c SHA256SUMS)
+          lipo -archs "$mnt/dualdesk"
+          for a in arm64 x86_64; do
+            echo "== $a"; vtool -arch "$a" -show-build "$mnt/dualdesk" | grep -E 'minos|sdk'
+          done
+          codesign -dv "$mnt/dualdesk" 2>&1 | grep -E 'Signature|Identifier|Format' || true
+          codesign --verify --verbose=2 "$mnt/dualdesk"
+          codesign --verify --verbose=2 "$mnt/DualDesk.app"
+          spctl --assess --type execute --verbose=2 "$mnt/DualDesk.app" || echo "spctl: rejected, expected for an unsigned (ad-hoc) build"
+          "$mnt/dualdesk" doctor
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 "$mnt/dualdesk" doctor >/dev/null && echo "x86_64 slice runs under Rosetta"
+          else
+            echo "Rosetta not available on this runner; x86_64 slice not executed"
+          fi
+          "$mnt/install.sh" --prefix "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/dualdesk" plan all-mac
+          rc=0; "$RUNNER_TEMP/bin/dualdesk" --state-dir "$RUNNER_TEMP/state" apply all-mac || rc=$?
+          test "$rc" = 2
+          "$mnt/install.sh" --prefix "$RUNNER_TEMP/bin" --uninstall
+          test ! -e "$RUNNER_TEMP/bin/dualdesk"
+          {
+            echo "### $NAME.dmg"
+            echo '```'
+            cat "$NAME.dmg.sha256"
+            echo "size_bytes=$(stat -f%z "$NAME.dmg")"
+            hdiutil imageinfo "$NAME.dmg" | grep -E '^Format' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (tag resolved via GitHub API, actions/upload-artifact)
+        with:
+          name: dualdesk-macos-dmg-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/dist/${{ steps.version.outputs.name }}.dmg
+            ${{ runner.temp }}/dist/${{ steps.version.outputs.name }}.dmg.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  attach-to-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: macos-dmg
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (tag resolved via GitHub API, actions/download-artifact)
+        with:
+          name: dualdesk-macos-dmg-${{ github.sha }}
+          path: dist
+      - name: Attach to release (draft if it does not exist)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          NAME: ${{ needs.macos-dmg.outputs.name }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c "$NAME.dmg.sha256"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+              --notes "Draft created by release-macos. Unsigned macOS preview; see docs/macos-dmg.md."
+          fi
+          gh release upload "$TAG" "$NAME.dmg" "$NAME.dmg.sha256" --clobber
+
+  linux-cross-experimental:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (tag resolved via GitHub API, actions/checkout)
+      - name: Tools (zig, cargo-zigbuild, xorriso, libdmg-hfsplus at a pinned commit)
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q 'ziglang==0.17.1' 'cargo-zigbuild==0.24.1'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xorriso cmake zlib1g-dev
+          git clone -q https://github.com/fanquake/libdmg-hfsplus.git "$RUNNER_TEMP/libdmg"
+          git -C "$RUNNER_TEMP/libdmg" checkout -q 1cc791e4173da9cb0b0cc16c5a1aaa25d5eb5efa
+          cmake -S "$RUNNER_TEMP/libdmg" -B "$RUNNER_TEMP/libdmg/build" -DCMAKE_BUILD_TYPE=Release
+          make -C "$RUNNER_TEMP/libdmg/build" -j4 dmg-bin
+          # cargo-zigbuild finds zig through `python3 -m ziglang` of this venv.
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Build experimental images (ISO+Rock Ridge and HFS+ hybrid)
+        env:
+          DMG_TOOL: ${{ runner.temp }}/libdmg/build/dmg/dmg
+        run: |
+          set -euo pipefail
+          for fs in rr hfsplus; do
+            ./scripts/linux/cross-dmg-experimental.sh --out "$RUNNER_TEMP/out" --fs "$fs"
+          done
+          file "$RUNNER_TEMP"/out/*.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (tag resolved via GitHub API, actions/upload-artifact)
+        with:
+          name: dualdesk-linux-experimental-dmg-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/out/*.dmg
+            ${{ runner.temp }}/out/*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-cross-verify-on-macos:
+    needs: linux-cross-experimental
+    runs-on: macos-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (tag resolved via GitHub API, actions/download-artifact)
+        with:
+          name: dualdesk-linux-experimental-dmg-${{ github.sha }}
+          path: linux-dmg
+      - name: Judge the Linux-built images with hdiutil
+        working-directory: linux-dmg
+        run: |
+          set -euo pipefail
+          for f in *.dmg; do
+            echo "================ $f"
+            shasum -a 256 -c "$f.sha256"
+            echo "size_bytes=$(stat -f%z "$f")"
+            file "$f"
+            hdiutil imageinfo "$f" | grep -E '^(Format|Format Description|Partition Information)|Class Name' || true
+            hdiutil verify "$f"
+            mnt="$RUNNER_TEMP/mnt-${f%.dmg}"
+            mkdir -p "$mnt"
+            hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$f"
+            mount | grep "$mnt" || true
+            ls -la "$mnt"
+            (cd "$mnt" && shasum -a 256 -c SHA256SUMS)
+            lipo -archs "$mnt/dualdesk"
+            codesign -dv "$mnt/dualdesk" 2>&1 | grep -E 'Signature|Identifier|Format' || true
+            "$mnt/dualdesk" doctor
+            "$mnt/install.sh" --prefix "$RUNNER_TEMP/bin-${f%.dmg}"
+            "$RUNNER_TEMP/bin-${f%.dmg}/dualdesk" plan all-mac >/dev/null
+            echo "$f: mounted, checksums ok, CLI ran" >> "$GITHUB_STEP_SUMMARY"
+            hdiutil detach "$mnt"
+          done
