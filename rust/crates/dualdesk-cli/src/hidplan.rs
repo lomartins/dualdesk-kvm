@@ -1,7 +1,7 @@
-//! `dualdesk handoff`: plano de troca de host HID++ a partir de um arquivo
-//! explícito. `--dry-run` só imprime (dispositivo, slot, canal, quadros em
-//! hexadecimal) e nunca abre nada; `--apply` está bloqueado até o gate físico
-//! documentado em docs/hid-transport.md.
+//! `dualdesk handoff`: HID++ host-switch plan from an explicit file.
+//! `--dry-run` only prints (device, slot, channel, frames in hexadecimal)
+//! and never opens anything; `--apply` is blocked until the physical gate
+//! documented in docs/hid-transport.md.
 
 use crate::handoff::MOUSE_TO_KEYBOARD_MS;
 use dualdesk_core::Blocked;
@@ -15,7 +15,7 @@ use serde_json::{json, Map, Value};
 pub const API: &str = "dualdesk-handoff/v1";
 pub const APPLY_BLOCKED: &str = "handoff --apply blocked: physical gate not passed \
 (assisted window in docs/hid-transport.md not yet recorded); nothing was opened";
-/// Ordem fixa: mouse primeiro (o cursor chega antes do teclado).
+/// Fixed order: mouse first (the cursor arrives before the keyboard).
 const ORDER: [&str; 2] = ["mouse", "keyboard"];
 
 fn bad(m: impl Into<String>) -> Blocked {
@@ -56,7 +56,7 @@ fn encoded(f: Result<Frame, impl std::fmt::Debug>) -> Result<Vec<u8>, Blocked> {
         .map_err(|e| bad(format!("{e:?}")))
 }
 
-/// Valida o plano e devolve o JSON do dry-run. Função pura: não lê nem abre nada.
+/// Validates the plan and returns the dry-run JSON. Pure: reads and opens nothing.
 pub fn dry_run(plan: &Value) -> Result<Value, Blocked> {
     let o = plan.as_object().ok_or_else(|| bad("not an object"))?;
     only_keys(

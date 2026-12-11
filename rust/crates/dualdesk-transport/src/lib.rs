@@ -1,12 +1,12 @@
-//! Transporte HID real para `dualdesk-hidpp`.
+//! Real HID transport for `dualdesk-hidpp`, plus the read-only CoreGraphics display inventory.
 //!
-//! Único crate do workspace que conhece nós de dispositivo. Regras:
-//! - descoberta só lê sysfs (uevent, report_descriptor); nunca abre o nó;
-//! - abrir exige caminho explícito, presente na descoberta, Logitech e com
-//!   interface HID++; o handle é não bloqueante e exclusivo entre instâncias;
-//! - toda leitura tem prazo; escrita nunca bloqueia.
+//! The only crate in the workspace that knows device nodes. Rules:
+//! - discovery only reads sysfs (uevent, report_descriptor); it never opens the node;
+//! - opening requires an explicit path, present in discovery, Logitech and with a
+//!   HID++ interface; the handle is non-blocking and exclusive across instances;
+//! - every read has a deadline; writes never block.
 //!
-//! macOS (IOHIDManager) fica em `macos`, compilado só em macOS.
+//! macOS (IOHIDManager) lives in `macos`, compiled on macOS only.
 
 pub mod backend;
 pub mod discovery;

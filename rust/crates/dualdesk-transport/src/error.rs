@@ -6,7 +6,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "error", rename_all = "kebab-case")]
 pub enum OpenError {
-    /// Caminho fora da política (não explícito, fora da descoberta, sem HID++...).
+    /// Path outside policy (not explicit, not in discovery, no HID++...).
     NotApproved {
         reason: String,
     },
@@ -25,7 +25,7 @@ pub enum OpenError {
 #[serde(tag = "fault", rename_all = "kebab-case")]
 pub enum IoFault {
     Disconnected,
-    /// O kernel recusaria sem bloquear (fila cheia); nada foi escrito.
+    /// The kernel would refuse without blocking (full queue); nothing was written.
     WouldBlock,
     ShortWrite {
         wrote: usize,
@@ -44,7 +44,7 @@ pub fn open_errno(code: i32) -> OpenError {
     use rustix::io::Errno;
     match Errno::from_raw_os_error(code) {
         Errno::ACCESS | Errno::PERM => OpenError::PermissionDenied,
-        // EBUSY do open; EWOULDBLOCK do flock não bloqueante
+        // EBUSY from open; EWOULDBLOCK from the non-blocking flock
         Errno::BUSY | Errno::WOULDBLOCK => OpenError::Busy,
         Errno::NOENT => OpenError::NotFound,
         Errno::NODEV | Errno::NXIO => OpenError::Disconnected,
@@ -101,7 +101,7 @@ pub fn open_ioreturn(code: i32) -> OpenError {
     }
 }
 
-/// IOReturn de `IOHIDDeviceSetReport` / remoção (macOS) -> [`IoFault`].
+/// IOReturn of `IOHIDDeviceSetReport` / removal (macOS) -> [`IoFault`].
 pub fn io_ioreturn(code: i32) -> IoFault {
     match code as u32 {
         IO_NOT_ATTACHED | IO_NO_DEVICE | IO_NOT_OPEN => IoFault::Disconnected,

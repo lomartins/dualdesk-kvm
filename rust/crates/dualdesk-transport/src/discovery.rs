@@ -1,6 +1,6 @@
-//! Descoberta somente leitura por sysfs: `class/hidraw/*/device/uevent` e
-//! `report_descriptor`. Nunca abre nada sob `/dev`; o caminho do nó é só
-//! composto (`dev_root/hidrawN`) para que o operador o aprove.
+//! Read-only sysfs discovery: `class/hidraw/*/device/uevent` and
+//! `report_descriptor`. Never opens anything under `/dev`; the node path is only
+//! composed (`dev_root/hidrawN`) for the operator to approve.
 
 use serde::Serialize;
 use std::io::Read;
@@ -44,12 +44,12 @@ pub enum Role {
     Receiver {
         kind: ReceiverKind,
     },
-    /// Filho de um receptor (hid-logitech-dj): o product id é o wpid.
+    /// Child of a receiver (hid-logitech-dj): the product id is the wpid.
     Paired {
         wpid: u16,
         receiver: Option<String>,
     },
-    /// Bluetooth ou USB direto, sem receptor.
+    /// Bluetooth or direct USB, no receiver.
     Direct {
         bluetooth: bool,
     },
@@ -59,7 +59,7 @@ pub enum Role {
 pub struct HidNode {
     /// `hidrawN`
     pub node: String,
-    /// Caminho composto, NUNCA aberto pela descoberta.
+    /// Composed path, NEVER opened by discovery.
     pub path: PathBuf,
     pub id: HidId,
     pub name: String,
@@ -77,7 +77,7 @@ pub enum DiscoveryError {
     Io(String),
 }
 
-/// `HID_ID=0003:0000046D:0000C548` (valor sem a chave).
+/// `HID_ID=0003:0000046D:0000C548` (value without the key).
 pub fn parse_hid_id(value: &str) -> Option<HidId> {
     let parts: Vec<&str> = value.split(':').collect();
     let [bus, vendor, product] = parts[..] else {
@@ -113,7 +113,7 @@ pub fn parse_uevent(text: &str) -> Uevent {
     u
 }
 
-/// Interface USB pelo sufixo `/inputN` de HID_PHYS.
+/// USB interface from the `/inputN` suffix of HID_PHYS.
 pub fn interface_of(phys: &str) -> Option<u8> {
     let (_, tail) = phys.rsplit_once("/input")?;
     let digits = tail.split(':').next()?;
@@ -123,8 +123,8 @@ pub fn interface_of(phys: &str) -> Option<u8> {
     digits.parse().ok()
 }
 
-/// Descritor com página de uso de fabricante (0xFF00/0xFF43) e relatórios
-/// HID++ 0x10 ou 0x11. Parser de itens curtos; itens longos são pulados.
+/// Descriptor with a vendor usage page (0xFF00/0xFF43) and HID++
+/// reports 0x10 or 0x11. Short-item parser; long items are skipped.
 pub fn descriptor_is_hidpp(desc: &[u8]) -> bool {
     let mut i = 0;
     let mut page: u32 = 0;
@@ -155,7 +155,7 @@ pub fn descriptor_is_hidpp(desc: &[u8]) -> bool {
     false
 }
 
-/// `hidrawN` -> N; qualquer outro nome é recusado.
+/// `hidrawN` -> N; any other name is refused.
 pub fn hidraw_number(name: &str) -> Option<u32> {
     let digits = name.strip_prefix("hidraw")?;
     let ok = !digits.is_empty()
@@ -191,7 +191,7 @@ fn receiver_kind(id: &HidId) -> Option<ReceiverKind> {
     }
 }
 
-/// Papel de um id HID; `None` se não for Logitech.
+/// Role of a HID id; `None` if not Logitech.
 pub fn classify(id: &HidId, parent_is_receiver: bool) -> Option<Role> {
     if id.vendor != LOGITECH_VID {
         return None;
@@ -208,19 +208,19 @@ pub fn classify(id: &HidId, parent_is_receiver: bool) -> Option<Role> {
     })
 }
 
-/// Identificador absoluto de um IOHIDDevice no macOS (não há nó em /dev).
+/// Absolute identifier of an IOHIDDevice on macOS (there is no /dev node).
 pub fn iohid_path(location: u32, usage_page: u16, usage: u16) -> PathBuf {
     PathBuf::from(format!(
         "/iohid/location-{location:08x}/{usage_page:04x}-{usage:04x}"
     ))
 }
 
-/// Lista nós Logitech (VID 046d) sob `sysfs_root/class/hidraw`, ordenados por N.
+/// Lists Logitech nodes (VID 046d) under `sysfs_root/class/hidraw`, ordered by N.
 pub fn list(sysfs_root: &Path, dev_root: &Path) -> Result<Vec<HidNode>, DiscoveryError> {
     let class = sysfs_root.join("class/hidraw");
     let entries = std::fs::read_dir(&class)
         .map_err(|e| DiscoveryError::NoHidrawClass(format!("{}: {e}", class.display())))?;
-    // (número, nó, diretório canônico do dispositivo HID, diretório pai)
+    // (number, node, canonical HID device directory, parent directory)
     let mut found: Vec<(u32, HidNode, Option<PathBuf>, Option<PathBuf>)> = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|e| DiscoveryError::Io(e.to_string()))?;

@@ -1,6 +1,6 @@
-//! Troca por encosto na borda, ponta a ponta e offline: amostras sintéticas
-//! de cursor -> detector -> gate de vídeo -> ChangeHost nativo (0x1814 fn1)
-//! num transporte FALSO em memória. Sem Solaar, sem /dev/hidraw.
+//! Edge-touch switch, end to end and offline: synthetic cursor samples
+//! -> detector -> video gate -> native ChangeHost (0x1814 fn1) on a FAKE
+//! in-memory transport. No Solaar, no /dev/hidraw.
 
 use dualdesk_cli::handoff::{replay, Replay};
 use dualdesk_core::channels::VideoGate;
@@ -46,10 +46,10 @@ fn fire_with_proven_gate_sends_mouse_then_keyboard_and_never_claims_arrival() {
         (m["device"].as_str(), k["device"].as_str()),
         (Some("mouse"), Some("keyboard"))
     );
-    // canais 1-based na config; índice de host 0-based no quadro
+    // channels are 1-based in the config; the host index in the frame is 0-based
     assert_eq!(m["receipt"]["target"], 2);
     assert_eq!(k["receipt"]["target"], 3);
-    // fake: features [IRoot, 0x0001, 0x0003, 0x1814] -> índice 3; swid 0x0A
+    // fake: features [IRoot, 0x0001, 0x0003, 0x1814] -> index 3; swid 0x0A
     assert_eq!((m["slot"].as_u64(), k["slot"].as_u64()), (Some(3), Some(1)));
     assert_eq!(m["frame"], json!([0x10, 3, 0x03, 0x1A, 1, 0, 0]));
     assert_eq!(k["frame"], json!([0x10, 1, 0x03, 0x1A, 2, 0, 0]));

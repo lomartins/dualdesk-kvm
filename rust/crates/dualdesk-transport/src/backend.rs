@@ -1,11 +1,11 @@
-//! Abstração de plataforma: listar (somente leitura) e abrir um caminho aprovado.
+//! Platform abstraction: list (read-only) and open an approved path.
 
 use crate::discovery::{DiscoveryError, HidNode, LOGITECH_VID};
 use crate::error::{IoFault, OpenError};
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-/// Um relatório HID por chamada, com prazo. Nunca bloqueia além do prazo.
+/// One HID report per call, with a deadline. Never blocks past the deadline.
 pub trait RawReport {
     fn write_report(&mut self, report: &[u8]) -> Result<(), IoFault>;
     /// `Ok(None)` = nada chegou dentro de `timeout`.
@@ -14,17 +14,17 @@ pub trait RawReport {
 
 pub trait DeviceBackend {
     type Handle: RawReport;
-    /// Somente leitura: não abre nenhum dispositivo.
+    /// Read-only: opens no device.
     fn list(&self) -> Result<Vec<HidNode>, DiscoveryError>;
     fn open(&self, approved: &Approved) -> Result<Self::Handle, OpenError>;
 }
 
-/// Caminho escolhido explicitamente pelo operador. Não há caminho padrão.
+/// Path explicitly chosen by the operator. There is no default path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Approved(PathBuf);
 
 impl Approved {
-    /// Aceita só caminho absoluto, sem `..`.
+    /// Accepts only an absolute path, without `..`.
     pub fn explicit(path: impl Into<PathBuf>) -> Result<Approved, OpenError> {
         let path = path.into();
         let refuse = |reason: &str| OpenError::NotApproved {
@@ -46,7 +46,7 @@ impl Approved {
     }
 }
 
-/// Política comum: o caminho precisa estar na descoberta, ser Logitech e HID++.
+/// Common policy: the path must be in discovery, be Logitech and HID++.
 pub fn authorize<'a>(nodes: &'a [HidNode], approved: &Approved) -> Result<&'a HidNode, OpenError> {
     let refuse = |reason: &str| OpenError::NotApproved {
         reason: format!("{reason}: {}", approved.path().display()),

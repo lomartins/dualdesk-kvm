@@ -1,5 +1,5 @@
-//! Transporte de relatórios HID++ atrás de um trait. Este crate não traz
-//! implementação real; uma casca de plataforma pode fornecer uma, com consentimento.
+//! HID++ report transport behind a trait. This crate ships no real
+//! implementation; a platform shell may supply one, with consent.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TransportError {

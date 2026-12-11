@@ -1,5 +1,5 @@
-//! Descoberta somente leitura contra uma árvore sysfs FALSA em diretório
-//! temporário. Nenhum teste toca /sys ou /dev reais.
+//! Read-only discovery against a FAKE sysfs tree in a temporary
+//! directory. No test touches the real /sys or /dev.
 
 mod common;
 
@@ -60,15 +60,15 @@ fn interface_comes_from_phys_suffix() {
 fn hidpp_descriptor_needs_vendor_page_and_report_10_or_11() {
     assert!(descriptor_is_hidpp(BOLT_HIDPP_DESC));
     assert!(!descriptor_is_hidpp(KEYBOARD_BOOT_DESC));
-    // página de fabricante sem 0x10/0x11
+    // vendor page without 0x10/0x11
     assert!(!descriptor_is_hidpp(&[0x06, 0x00, 0xFF, 0x85, 0x20, 0xC0]));
-    // 0x10 sob página genérica
+    // 0x10 under a generic page
     assert!(!descriptor_is_hidpp(&[0x05, 0x01, 0x85, 0x10, 0xC0]));
-    // item longo é pulado inteiro
+    // a long item is skipped whole
     assert!(descriptor_is_hidpp(&[
         0xFE, 0x02, 0x00, 0x85, 0x10, 0x06, 0x00, 0xFF, 0x85, 0x11
     ]));
-    // truncado / lixo não entra em pânico
+    // truncated / garbage does not panic
     for junk in [
         &[][..],
         &[0x06],
@@ -119,7 +119,7 @@ fn list_finds_bolt_pairs_and_bluetooth_and_skips_others() {
     assert_eq!(rx.path, Path::new("/nonexistent-dev/hidraw2"));
     assert!(
         !by("hidraw0").hidpp,
-        "interface 0 do receptor é teclado boot"
+        "receiver interface 0 is a boot keyboard"
     );
     assert_eq!(
         by("hidraw5").role,
@@ -149,7 +149,7 @@ fn list_finds_bolt_pairs_and_bluetooth_and_skips_others() {
 fn list_is_read_only_and_never_needs_dev() {
     let fs = FakeSysfs::reference_desk();
     let before = fs.snapshot();
-    // dev_root inexistente: a descoberta nunca toca o nó.
+    // missing dev_root: discovery never touches the node.
     let nodes = list(&fs.sys(), &fs.root().join("no-dev-here")).unwrap();
     assert!(!nodes.is_empty());
     assert!(!fs.root().join("no-dev-here").exists());
@@ -172,7 +172,7 @@ fn oversized_uevent_is_cut_at_the_read_limit() {
     big.push_str("HID_ID=0003:0000046D:0000C548\nHID_PHYS=x/input2\n");
     fs.node("hidraw3", "usb/a", &big, BOLT_HIDPP_DESC);
     let nodes = list(&fs.sys(), Path::new("/dev")).unwrap();
-    assert!(nodes.is_empty(), "HID_ID além do teto não é lido");
+    assert!(nodes.is_empty(), "HID_ID above the ceiling is not read");
 }
 
 #[test]

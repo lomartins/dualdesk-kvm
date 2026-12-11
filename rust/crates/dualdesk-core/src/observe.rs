@@ -1,6 +1,6 @@
-//! Observação só leitura com executor/inventário injetados (port de ddc.py e
-//! quartz.py). Não há função de escrita; este crate não chama ddcutil nem
-//! CoreGraphics: quem fornece `run`/`inventory` é a casca, com consentimento.
+//! Read-only observation with an injected executor/inventory (ported from the former
+//! Python `ddc` and `quartz`). There is no write function; this crate calls neither ddcutil nor
+//! CoreGraphics: the shell supplies `run`/`inventory`, with consent.
 
 use crate::Blocked;
 use serde::{Deserialize, Serialize};

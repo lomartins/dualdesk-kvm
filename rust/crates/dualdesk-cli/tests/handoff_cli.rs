@@ -1,7 +1,7 @@
-//! `dualdesk handoff --dry-run|--apply` e `dualdesk hid-list`, executando o
-//! binário real. Nenhum teste abre dispositivo: o caminho do receptor no plano
-//! aponta para um FIFO (abrir para leitura bloquearia -> o teste estouraria o
-//! prazo) ou para um caminho inexistente; a listagem usa um sysfs falso.
+//! `dualdesk handoff --dry-run|--apply` and `dualdesk hid-list`, running the
+//! real binary. No test opens a device: the receiver path in the plan
+//! points to a FIFO (opening it for reading would block -> the test would hit
+//! its deadline) or to a missing path; listing uses a fake sysfs.
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -132,7 +132,7 @@ fn dry_run_prints_device_slot_channel_and_exact_frames_without_opening() {
             t("set-current-host", "10 03 03 1A 01 00 00", "none"),
         ]
     );
-    // sem índice conhecido: '??' é resolvido em tempo de execução pelo get-feature
+    // no known index: '??' is resolved at run time by get-feature
     assert_eq!(
         hex(k),
         [
@@ -143,7 +143,7 @@ fn dry_run_prints_device_slot_channel_and_exact_frames_without_opening() {
     );
     assert!(
         !tmp.path().join("state").exists(),
-        "dry-run não escreve estado"
+        "dry-run writes no state"
     );
 }
 
@@ -294,7 +294,7 @@ fn hid_list_reads_only_the_given_sysfs_tree() {
 
 #[test]
 fn hid_list_of_the_real_sysfs_needs_explicit_consent() {
-    // não lê /sys: recusa antes, por falta de --consent-read
+    // does not read /sys: refuses earlier, for lack of --consent-read
     let tmp = tempfile::tempdir().unwrap();
     let r = run(tmp.path(), &["hid-list"]);
     assert_eq!(r.code, 2);

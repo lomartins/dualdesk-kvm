@@ -1,8 +1,8 @@
-//! Sessão de troca de host: getFeature(0x1814) -> fn0 -> fn1.
+//! Host-switch session: getFeature(0x1814) -> fn0 -> fn1.
 //!
-//! fn1 não tem resposta. Sucesso aqui quer dizer "quadro enviado"
-//! (`status = requested`), nunca chegada: `arrival` é sempre "unverified".
-//! A queda do link (0x41 com link ausente) só prova saída deste receptor.
+//! fn1 has no reply. Success here means "frame sent"
+//! (`status = requested`), never arrival: `arrival` is always "unverified".
+//! A link drop (0x41 with link absent) only proves departure from this receiver.
 
 use crate::changehost::{
     get_feature, get_host_info, parse_feature_reply, parse_host_info, set_current_host, Channel,
@@ -49,7 +49,7 @@ pub struct SwitchOptions {
     pub swid: u8,
     pub reply_timeout_ms: u32,
     pub departure_window_ms: u32,
-    /// Quantos quadros não relacionados tolerar enquanto espera uma resposta.
+    /// How many unrelated frames to tolerate while waiting for a reply.
     pub max_unrelated: usize,
 }
 

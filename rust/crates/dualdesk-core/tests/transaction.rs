@@ -63,7 +63,7 @@ fn three_profiles_use_independent_inputs_and_external_layouts() {
 
 // ---- test_transaction.py ----------------------------------------------------
 
-/// Simulator com um `write` substituível (equivalente às subclasses do Python).
+/// Simulator with a replaceable `write` (equivalent to the Python subclasses).
 struct Hooked<F: FnMut(&mut Simulator, &str, &Value) -> Result<(), DeskFault>> {
     inner: Simulator,
     hook: F,

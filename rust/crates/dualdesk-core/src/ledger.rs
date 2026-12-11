@@ -1,5 +1,5 @@
-//! Um único coordenador dono do diretório, com marcador pending (write-ahead)
-//! e snapshots atômicos. Port de dualdesk/ledger.py.
+//! A single coordinator owning the directory, with a pending marker (write-ahead)
+//! and atomic snapshots (ported from the former Python `ledger`).
 
 use crate::model::{
     desired, transition, valid_world, world_value, Desk, Host, Mode, Simulator, Status, World,
@@ -179,7 +179,7 @@ impl Ledger {
         self.simulate_with(mode, None, &|w| Box::new(Simulator::with_world(w)))
     }
 
-    /// `arrived`: teclado já observado fisicamente no evento modelado.
+    /// `arrived`: keyboard already physically observed in the modeled event.
     pub fn simulate_with(
         &mut self,
         mode: Mode,

@@ -1,5 +1,5 @@
-//! Observação de chegada de teclado (legado), só prévia; sem binding real.
-//! Port de dualdesk/events.py com relógio injetável.
+//! Keyboard arrival observation (legacy), preview only; no real binding.
+//! Ported from the former Python `events` with an injectable clock.
 
 use crate::channels::{ChannelMap, VideoGate};
 use crate::ledger::Ledger;
@@ -20,8 +20,8 @@ pub struct Clock {
     pub local: String,
 }
 
-/// Relógio real: parede, monotônico e boot id local (Linux). No macOS o boot
-/// id vem de `kern.bootsessionuuid`, ainda não portado: recusa.
+/// Real clock: wall, monotonic and local boot id (Linux). On macOS the boot
+/// id comes from `kern.bootsessionuuid`, not ported yet: refuses.
 pub fn system_clock() -> Result<Clock, Blocked> {
     if !cfg!(target_os = "linux") {
         return Err(Blocked::new("unsupported coordinator OS"));
@@ -191,7 +191,7 @@ pub fn consume(
             return Err(Blocked::new("unknown channel; no fallback"));
         }
     }
-    // Pré-condição falha-fechada, antes de consumir a sequência ou a janela.
+    // Fail-closed precondition, before consuming the sequence or the window.
     video.require()?;
     ledger.data.seen.insert(source, json!(seq_n));
     ledger.data.window = Value::Null;
@@ -209,8 +209,8 @@ pub fn consume(
         let st = ledger.simulate_with(total, Some(host), model)?;
         return Ok(with_action(st, "follow-profile"));
     }
-    // Split: a chegada observa o teclado; o mouse segue pelo seu próprio canal.
-    // Nenhum caminho de vídeo aqui; o gate acima cobre o escritor legado.
+    // Split: the arrival observes the keyboard; the mouse follows through its own channel.
+    // No video path here; the gate above covers the legacy writer.
     ledger.begin()?;
     ledger.data.world["keyboard"] = json!(host.as_str());
     ledger.data.world["mouse"] = json!(host.as_str());

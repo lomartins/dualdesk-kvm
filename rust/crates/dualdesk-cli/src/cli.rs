@@ -1,5 +1,5 @@
-//! Despacho da CLI (port de dualdesk/__main__.py). Nenhum caminho escreve em
-//! hardware: `apply` sempre bloqueia e as sondas só existem na versão Python.
+//! CLI dispatch (ported from the former Python `__main__`). No path writes to
+//! hardware: `apply` always blocks and the probes are read-only behind explicit consent.
 
 use crate::handoff;
 use crate::hidplan;
@@ -193,7 +193,7 @@ pub fn dispatch(msg: &Value, dir: &Path, config: Option<&str>) -> Result<Value, 
     }
 }
 
-/// Executor real do `ssh` para `--peer` (opt-in explícito; não usado nos testes).
+/// Real `ssh` runner for `--peer` (explicit opt-in; not used by the tests).
 fn ssh_runner(args: &[String], input: &str) -> Result<(i32, String), Blocked> {
     use std::io::Write;
     use std::process::{Command, Stdio};
@@ -315,7 +315,7 @@ fn execute(a: &Args, stdin: &mut dyn Read, hooks: &mut Hooks) -> Result<(String,
                 return Err(Blocked::new(usage));
             }
             if a.apply {
-                // antes de ler o plano: nada é aberto
+                // before reading the plan: nothing is opened
                 return Err(Blocked::new(hidplan::APPLY_BLOCKED));
             }
             let [file] = &a.pos[..] else {

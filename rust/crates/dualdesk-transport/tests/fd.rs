@@ -1,5 +1,5 @@
-//! `FdReport` (o handle de /dev/hidraw) exercitado em socketpair SEQPACKET
-//! (preserva fronteira de relatório como o hidraw) e em pty. Nenhum hidraw real.
+//! `FdReport` (the /dev/hidraw handle) exercised on a SEQPACKET socketpair
+//! (keeps report boundaries like hidraw) and on a pty. No real hidraw.
 #![cfg(target_os = "linux")]
 
 use dualdesk_transport::backend::RawReport;
@@ -47,7 +47,7 @@ fn adopted_fd_is_non_blocking() {
     let _h = FdReport::from_fd(probe).unwrap();
     assert!(
         fcntl_getfl(&c).unwrap().contains(OFlags::NONBLOCK),
-        "O_NONBLOCK vale para a descrição de arquivo compartilhada"
+        "O_NONBLOCK applies to the shared open file description"
     );
 }
 

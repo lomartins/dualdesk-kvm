@@ -1,6 +1,6 @@
-//! Comando SSH fixo, chave e known_hosts explícitos; sem listener novo.
-//! Port de dualdesk/wire.py. O processo `ssh` é injetado (`run`): este crate
-//! não abre conexões.
+//! Fixed SSH command, explicit key and known_hosts; no new listener.
+//! Ported from the former Python `wire`. The `ssh` process is injected (`run`): this crate
+//! opens no connections.
 
 use crate::hypr::strict_json;
 use crate::model::Mode;
@@ -107,7 +107,7 @@ fn is_mode(v: Option<&Value>) -> bool {
         .is_some_and(|m| Mode::parse(m).is_ok())
 }
 
-/// Valida o recibo do coordenador exatamente como `wire.remote` no Python.
+/// Validates the coordinator receipt exactly as the former Python `wire.remote`.
 pub fn check_receipt(msg: &Value, code: i32, data: &Value) -> Result<(), Blocked> {
     if !data.is_object() || data.get("hardware_confirmed") != Some(&Value::Bool(false)) {
         return Err(Blocked::new("invalid coordinator reply"));

@@ -1,5 +1,5 @@
-//! Port 1:1 de tests/test_ddc.py e tests/test_quartz.py. Só observação com
-//! executor/inventário injetados: o Rust não chama ddcutil nem CoreGraphics.
+//! 1:1 port of the former tests/test_ddc.py and tests/test_quartz.py. Observation only, with
+//! an injected executor/inventory: the Rust code calls neither ddcutil nor CoreGraphics.
 
 use dualdesk_core::observe::{ddc_input, quartz_panel, PanelRow};
 use sha2::{Digest, Sha256};
