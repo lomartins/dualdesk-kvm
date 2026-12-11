@@ -37,6 +37,10 @@ python3 tools/replay.py        # two synthetic arrivals, temporary ledger
 
 `simulated-verified` means readback matched in the model. `apply` exits 2 without taking action. Separate installations keep separate ledgers unless you point them at the same [explicitly pinned SSH coordinator](docs/operations.md#one-coordinator-over-ssh). Uninstall with `pipx uninstall dualdesk-kvm`; this leaves the ledger in place.
 
+## Install
+
+Today: the Python prerelease wheel (`pipx install ./dualdesk_kvm-0.1.0a1-py3-none-any.whl`) or a Rust build from source on Linux. macOS from source is documented but not yet run on a Mac. Homebrew and `.dmg` are planned and **not available yet**. Details: [Install](docs/install.md) · [Build on macOS](docs/build-macos.md).
+
 ## Evidence and limits
 
 The local Linux checks cover the unit tests, installation and replay. [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) checks the offline CLI on Ubuntu and macOS runners, not a physical desk. The read-only observers use synthetic fixtures in tests. Physical switching is unavailable; hardware compatibility and latency are unverified.
