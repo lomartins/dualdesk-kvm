@@ -1,81 +1,66 @@
-//! Equivalência de JSON com a implementação Python da mesma worktree: os
-//! mesmos comandos, em diretórios de estado novos, devem imprimir o mesmo
-//! JSON (formato de estado estável). Pula se python3 não existir.
+//! JSON parity with the retired Python CLI. `golden/python-cli.json` holds the
+//! exact output (exit code + JSON) the Python implementation printed for the
+//! same commands in fresh state directories (captured from commit c971263
+//! before the package was deleted). Key order is irrelevant: JSON objects
+//! compare as maps.
 
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .unwrap()
-}
-
-fn run(python: bool, state: &Path, args: &[&str]) -> (i32, Value) {
-    let mut c = if python {
-        let mut c = Command::new("python3");
-        c.args(["-B", "-m", "dualdesk"]).current_dir(root());
-        c
-    } else {
-        Command::new(env!("CARGO_BIN_EXE_dualdesk"))
-    };
-    c.arg("--state-dir")
+fn run(state: &Path, args: &[String]) -> (i64, Value) {
+    let o = Command::new(env!("CARGO_BIN_EXE_dualdesk"))
+        .arg("--state-dir")
         .arg(state)
         .args(args)
-        .env_remove("SSH_ORIGINAL_COMMAND");
-    let o = c.output().unwrap();
+        .env_remove("SSH_ORIGINAL_COMMAND")
+        .output()
+        .unwrap();
     let text = String::from_utf8(o.stdout).unwrap();
     (
-        o.status.code().unwrap_or(-1),
+        i64::from(o.status.code().unwrap_or(-1)),
         serde_json::from_str(&text).unwrap_or_else(|_| panic!("{text:?}")),
     )
 }
 
+fn golden() -> Vec<Value> {
+    let raw = include_str!("golden/python-cli.json");
+    serde_json::from_str(raw).unwrap()
+}
+
 #[test]
-fn rust_and_python_print_the_same_state_json() {
-    if Command::new("python3").arg("-V").output().is_err()
-        || !root().join("dualdesk/__main__.py").exists()
-    {
-        eprintln!("skip: python3 or Python package missing");
-        return;
-    }
+fn state_commands_print_the_same_json_as_the_python_cli() {
     let t = tempfile::tempdir().unwrap();
-    let scripts: Vec<Vec<Vec<&str>>> = vec![
-        vec![
-            vec![],
-            vec!["plan", "all-mac"],
-            vec!["plan", "split"],
-            vec!["apply", "all-linux"],
-            vec!["status"],
-        ],
-        vec![
-            vec!["simulate", "split"],
-            vec!["status"],
-            vec!["simulate", "all-mac"],
-            vec!["simulate", "all-linux"],
-            vec!["status"],
-        ],
-        vec![
-            vec!["rehearse-failure", "lost-ack"],
-            vec!["status"],
-            vec!["simulate", "split"],
-        ],
-        vec![vec!["rehearse-failure", "hotplug"], vec!["status"]],
-    ];
     let mut compared = 0;
-    for (i, script) in scripts.iter().enumerate() {
-        let (py, rs) = (
-            t.path().join(format!("py{i}")),
-            t.path().join(format!("rs{i}")),
-        );
-        for args in script {
-            let a = run(true, &py, args);
-            let b = run(false, &rs, args);
-            assert_eq!(a, b, "{args:?}");
-            compared += 1;
+    for e in golden().iter().filter(|e| e["script"] != -1) {
+        let dir = t.path().join(format!("s{}", e["script"]));
+        let args: Vec<String> = e["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a.as_str().unwrap().to_string())
+            .collect();
+        let (code, out) = run(&dir, &args);
+        assert_eq!((code, &out), (e["code"].as_i64().unwrap(), &e["out"]), "{args:?}");
+        compared += 1;
+    }
+    assert_eq!(compared, 17);
+}
+
+#[test]
+fn doctor_keeps_every_python_key_and_value() {
+    // Rust adds `hidpp` and `video_gate`; every key Python printed must stay
+    // with the same value (platform and PATH lookup are host-dependent).
+    let g = golden();
+    let py = g.iter().find(|e| e["script"] == -1).unwrap();
+    let t = tempfile::tempdir().unwrap();
+    let (code, out) = run(&t.path().join("unused"), &["doctor".to_string()]);
+    assert_eq!(code, py["code"].as_i64().unwrap());
+    for (k, v) in py["out"].as_object().unwrap() {
+        assert!(out.get(k).is_some(), "missing key {k}");
+        if k != "ddcutil_on_path" {
+            assert_eq!(&out[k], v, "{k}");
         }
     }
-    assert_eq!(compared, 15);
+    assert!(!t.path().join("unused").exists());
 }
