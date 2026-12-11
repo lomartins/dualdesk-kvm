@@ -93,6 +93,9 @@
 <body>
 <div id="stage" data-composition-id="dualdesk-demo" data-start="0" data-duration="14" data-width="1920" data-height="1080">
 
+  <!-- BRAND-SWAP: the wordmark below is the only brand element in this demo (text, no logo file).
+       When the new logo lands (see labs brand work), replace this single div with the logo
+       (inline SVG, same left:100px/top:56px box, about 64px tall), then run ./demo/render.sh. -->
   <div id="title" class="abs">DualDesk <span>KVM</span></div>
   <div id="tag" class="abs">One desk. Two computers. One switch.</div>
   <div id="badge" class="abs">SIMULATION • NO HARDWARE</div>
@@ -197,7 +200,7 @@
       const off = "#" + mon + (to === "lin" ? "m" : "l");
       const col = to === "lin" ? LIN : MAC;
       tl.set(on,  { zIndex: 2 }, t); tl.set(off, { zIndex: 1 }, t);
-      tl.fromTo(on, { opacity: 1, clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: .75, ease: "power2.inOut", immediateRender: false }, t);
+      tl.fromTo(on, { opacity: 1, clipPath: "inset(0 100% 0 0)" }, { opacity: 1, clipPath: "inset(0 0% 0 0)", duration: .75, ease: "power2.inOut", immediateRender: false }, t);
       tl.set(off, { opacity: 0 }, t + .78);
       tl.set(on, { clipPath: "none" }, t + .78);
       const m = "#" + mon;
