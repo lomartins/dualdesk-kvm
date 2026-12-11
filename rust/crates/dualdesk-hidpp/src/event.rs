@@ -1,4 +1,4 @@
-//! Parser de eventos (quadros não solicitados). Não interpreta o que não conhece.
+//! Event parser (unsolicited frames). Does not interpret what it does not know.
 
 use crate::frame::Frame;
 use serde::Serialize;
@@ -6,15 +6,15 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Event {
-    /// `10 slot 41 proto flags wpid_lo wpid_hi`; `flags & 0x40` = link não estabelecido.
+    /// `10 slot 41 proto flags wpid_lo wpid_hi`; `flags & 0x40` = link not established.
     Connection {
         slot: u8,
         protocol: u8,
         link_established: bool,
         wpid: u16,
     },
-    /// Evento 0 da feature 0x1814 (firmware novo anuncia troca de host). Parâmetros
-    /// brutos: o formato não foi verificado em hardware.
+    /// Event 0 of feature 0x1814 (new firmware announces a host switch). Raw
+    /// parameters: the format was not verified on hardware.
     ChangeHost {
         slot: u8,
         raw: Vec<u8>,

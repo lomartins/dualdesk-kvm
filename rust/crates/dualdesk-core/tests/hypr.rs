@@ -1,5 +1,5 @@
-//! Port 1:1 de tests/test_hypr.py (borda, 60533b1, SPEC §5). Compositor falso
-//! num socket Unix temporário; nenhum Hyprland real é consultado.
+//! 1:1 port of the former tests/test_hypr.py (edge, 60533b1, SPEC §5). Fake compositor
+//! on a temporary Unix socket; no real Hyprland is queried.
 
 use dualdesk_core::hypr::{socket_path, Hypr};
 use serde_json::json;

@@ -1,10 +1,10 @@
-//! Gatilho de borda: config estrita, geometria do layout do Hyprland e
-//! detector toque+dwell. Port de dualdesk/edge.py (borda, 60533b1).
+//! Edge trigger: strict config, Hyprland layout geometry and the
+//! touch+dwell detector (ported from the former Python `edge`, 60533b1).
 //!
-//! Semântica honesta: o IPC só dá a posição (já presa à tela) do cursor.
-//! "Disparo" = veio do interior, entrou na faixa e ficou `dwell_ms` com
-//! amostras contínuas. Não mede pressão para fora; cursor parado na borda
-//! nunca dispara. O tempo é injetado (ms de um relógio monotônico).
+//! Honest semantics: the IPC only gives the (already clamped) cursor position.
+//! "Fire" = came from the interior, entered the strip and stayed `dwell_ms` with
+//! continuous samples. It does not measure outward pressure; a cursor resting on the edge
+//! never fires. Time is injected (ms of a monotonic clock).
 
 use crate::Blocked;
 use serde::{Deserialize, Serialize};
@@ -275,7 +275,7 @@ fn rect(m: &Value) -> Result<Mon<'_>, Blocked> {
         return Err(invalid());
     }
     let (w, h) = if tr % 2 == 1 { (h, w) } else { (w, h) };
-    // `round` do Python arredonda empate para par: round_ties_even.
+    // Python's `round` rounds ties to even: round_ties_even.
     let lw = (w as f64 / scale).round_ties_even() as i64;
     let lh = (h as f64 / scale).round_ties_even() as i64;
     Ok(Mon {
@@ -423,7 +423,7 @@ impl Detector {
             fired_at: self.fired_at,
         }
     }
-    /// Distância em px até o último pixel da borda; `None` fora do retângulo.
+    /// Distance in px to the last pixel of the edge; `None` outside the rectangle.
     fn distance(&self, x: i64, y: i64) -> Option<i64> {
         let (x0, y0, x1, y1) = self.geo.rect;
         if !(x0 <= x && x < x1 && y0 <= y && y < y1) {

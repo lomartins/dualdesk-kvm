@@ -74,7 +74,7 @@ fn long_ff_reply_is_device_error_for_same_request_only() {
         classify(&req(), &reply),
         ReplyClass::DeviceError(Hidpp20Error::from_code(0x02))
     );
-    raw[4] = 0x1B; // outro swid: não é resposta a esta requisição
+    raw[4] = 0x1B; // another swid: not a reply to this request
     let other = Frame::decode(&raw).unwrap();
     assert_eq!(classify(&req(), &other), ReplyClass::Unrelated);
 }
@@ -119,9 +119,9 @@ fn change_host_event_only_with_swid_zero_on_known_index() {
         parse_event(&f, Some(0x0C)),
         Event::ChangeHost { slot: 2, .. }
     ));
-    // índice desconhecido: não inventa significado
+    // unknown index: does not invent a meaning
     assert!(matches!(parse_event(&f, None), Event::Other { .. }));
-    // swid != 0 é resposta, não evento
+    // swid != 0 is a reply, not an event
     raw[3] = 0x0A;
     let f = Frame::decode(&raw).unwrap();
     assert!(matches!(parse_event(&f, Some(0x0C)), Event::Other { .. }));

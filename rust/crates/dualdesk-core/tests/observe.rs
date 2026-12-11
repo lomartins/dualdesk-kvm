@@ -1,5 +1,5 @@
-//! Port 1:1 de tests/test_ddc.py e tests/test_quartz.py. Só observação com
-//! executor/inventário injetados: o Rust não chama ddcutil nem CoreGraphics.
+//! 1:1 port of the former tests/test_ddc.py and tests/test_quartz.py. Observation only, with
+//! an injected executor/inventory: the Rust code calls neither ddcutil nor CoreGraphics.
 
 use dualdesk_core::observe::{ddc_input, quartz_panel, PanelRow};
 use sha2::{Digest, Sha256};
@@ -126,7 +126,7 @@ fn unique_external_and_stable_second_inventory_required() {
         row(1, true, 11, 22, 44, 1440, 900),
         row(2, false, 11, 22, 33, 1920, 1080),
     ];
-    let got = quartz_panel(&fp, &mut || rows.clone()).unwrap();
+    let got = quartz_panel(&fp, &mut || Ok(rows.clone())).unwrap();
     assert_eq!(
         got,
         serde_json::json!({"active": true, "asleep": false, "pixels": [1920, 1080]})
@@ -141,8 +141,12 @@ fn unique_external_and_stable_second_inventory_required() {
         vec![internal],
         vec![zero],
     ] {
-        assert!(quartz_panel(&fp, &mut || bad.clone()).is_err());
+        assert!(quartz_panel(&fp, &mut || Ok(bad.clone())).is_err());
     }
+    assert!(quartz_panel(&fp, &mut || Err(dualdesk_core::Blocked::new(
+        "online inventory unavailable"
+    )))
+    .is_err());
     let seq = RefCell::new(vec![rows[..1].to_vec(), rows.clone()]);
-    assert!(quartz_panel(&fp, &mut || seq.borrow_mut().pop().unwrap()).is_err());
+    assert!(quartz_panel(&fp, &mut || Ok(seq.borrow_mut().pop().unwrap())).is_err());
 }

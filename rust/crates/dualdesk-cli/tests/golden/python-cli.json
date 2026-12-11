@@ -1,0 +1,457 @@
+[
+ {
+  "args": [],
+  "code": 0,
+  "out": {
+   "applied": false,
+   "external_owners": {
+    "left": "linux",
+    "right": "mac"
+   },
+   "hardware_confirmed": false,
+   "internal": "untouched",
+   "layouts": "owner only",
+   "live": "blocked",
+   "mode": "split",
+   "peripherals": "preserve",
+   "requirements": [
+    "per-panel DDC write/read/return and image",
+    "two-host layout detach/restore with internal unchanged",
+    "host session, exclusive writer and assisted recovery",
+    "device identity, paired channels and arrival verification"
+   ],
+   "status": "planned"
+  },
+  "script": 0
+ },
+ {
+  "args": [
+   "plan",
+   "all-mac"
+  ],
+  "code": 0,
+  "out": {
+   "applied": false,
+   "external_owners": {
+    "left": "mac",
+    "right": "mac"
+   },
+   "hardware_confirmed": false,
+   "internal": "untouched",
+   "layouts": "owner only",
+   "live": "blocked",
+   "mode": "all-mac",
+   "peripherals": "mac",
+   "requirements": [
+    "per-panel DDC write/read/return and image",
+    "two-host layout detach/restore with internal unchanged",
+    "host session, exclusive writer and assisted recovery",
+    "device identity, paired channels and arrival verification"
+   ],
+   "status": "planned"
+  },
+  "script": 0
+ },
+ {
+  "args": [
+   "plan",
+   "split"
+  ],
+  "code": 0,
+  "out": {
+   "applied": false,
+   "external_owners": {
+    "left": "linux",
+    "right": "mac"
+   },
+   "hardware_confirmed": false,
+   "internal": "untouched",
+   "layouts": "owner only",
+   "live": "blocked",
+   "mode": "split",
+   "peripherals": "preserve",
+   "requirements": [
+    "per-panel DDC write/read/return and image",
+    "two-host layout detach/restore with internal unchanged",
+    "host session, exclusive writer and assisted recovery",
+    "device identity, paired channels and arrival verification"
+   ],
+   "status": "planned"
+  },
+  "script": 0
+ },
+ {
+  "args": [
+   "plan",
+   "all-linux"
+  ],
+  "code": 0,
+  "out": {
+   "applied": false,
+   "external_owners": {
+    "left": "linux",
+    "right": "linux"
+   },
+   "hardware_confirmed": false,
+   "internal": "untouched",
+   "layouts": "owner only",
+   "live": "blocked",
+   "mode": "all-linux",
+   "peripherals": "linux",
+   "requirements": [
+    "per-panel DDC write/read/return and image",
+    "two-host layout detach/restore with internal unchanged",
+    "host session, exclusive writer and assisted recovery",
+    "device identity, paired channels and arrival verification"
+   ],
+   "status": "planned"
+  },
+  "script": 0
+ },
+ {
+  "args": [
+   "apply",
+   "all-linux"
+  ],
+  "code": 2,
+  "out": {
+   "hardware_confirmed": false,
+   "reason": "hardware apply unavailable; use plan or simulate",
+   "status": "blocked"
+  },
+  "script": 0
+ },
+ {
+  "args": [
+   "status"
+  ],
+  "code": 0,
+  "out": {
+   "desk": null,
+   "hardware_confirmed": false,
+   "last": null,
+   "mode": null,
+   "revision": 0,
+   "source": "synthetic",
+   "status": "empty"
+  },
+  "script": 0
+ },
+ {
+  "args": [
+   "simulate",
+   "split"
+  ],
+  "code": 0,
+  "out": {
+   "desk": {
+    "keyboard": "linux",
+    "left": "linux",
+    "mouse": "linux",
+    "right": "mac"
+   },
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "right.mac",
+     "right.input",
+     "right.linux"
+    ],
+    "restored": [],
+    "status": "simulated-verified"
+   },
+   "mode": "split",
+   "revision": 1,
+   "source": "synthetic",
+   "status": "simulated-verified"
+  },
+  "script": 1
+ },
+ {
+  "args": [
+   "status"
+  ],
+  "code": 0,
+  "out": {
+   "desk": {
+    "keyboard": "linux",
+    "left": "linux",
+    "mouse": "linux",
+    "right": "mac"
+   },
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "right.mac",
+     "right.input",
+     "right.linux"
+    ],
+    "restored": [],
+    "status": "simulated-verified"
+   },
+   "mode": "split",
+   "revision": 1,
+   "source": "synthetic",
+   "status": "simulated-verified"
+  },
+  "script": 1
+ },
+ {
+  "args": [
+   "simulate",
+   "all-mac"
+  ],
+  "code": 0,
+  "out": {
+   "desk": {
+    "keyboard": "mac",
+    "left": "mac",
+    "mouse": "mac",
+    "right": "mac"
+   },
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.mac",
+     "left.input",
+     "left.linux",
+     "keyboard",
+     "mouse"
+    ],
+    "restored": [],
+    "status": "simulated-verified"
+   },
+   "mode": "all-mac",
+   "revision": 2,
+   "source": "synthetic",
+   "status": "simulated-verified"
+  },
+  "script": 1
+ },
+ {
+  "args": [
+   "simulate",
+   "all-linux"
+  ],
+  "code": 0,
+  "out": {
+   "desk": {
+    "keyboard": "linux",
+    "left": "linux",
+    "mouse": "linux",
+    "right": "linux"
+   },
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.linux",
+     "left.input",
+     "left.mac",
+     "right.linux",
+     "right.input",
+     "right.mac",
+     "keyboard",
+     "mouse"
+    ],
+    "restored": [],
+    "status": "simulated-verified"
+   },
+   "mode": "all-linux",
+   "revision": 3,
+   "source": "synthetic",
+   "status": "simulated-verified"
+  },
+  "script": 1
+ },
+ {
+  "args": [
+   "status"
+  ],
+  "code": 0,
+  "out": {
+   "desk": {
+    "keyboard": "linux",
+    "left": "linux",
+    "mouse": "linux",
+    "right": "linux"
+   },
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.linux",
+     "left.input",
+     "left.mac",
+     "right.linux",
+     "right.input",
+     "right.mac",
+     "keyboard",
+     "mouse"
+    ],
+    "restored": [],
+    "status": "simulated-verified"
+   },
+   "mode": "all-linux",
+   "revision": 3,
+   "source": "synthetic",
+   "status": "simulated-verified"
+  },
+  "script": 1
+ },
+ {
+  "args": [
+   "rehearse-failure",
+   "lost-ack"
+  ],
+  "code": 2,
+  "out": {
+   "desk": null,
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.mac",
+     "left.input",
+     "left.linux",
+     "right.mac",
+     "right.input"
+    ],
+    "restored": [
+     "right.input",
+     "right.mac",
+     "left.linux",
+     "left.input",
+     "left.mac"
+    ],
+    "status": "rolled-back"
+   },
+   "mode": null,
+   "revision": 1,
+   "source": "synthetic",
+   "status": "rolled-back"
+  },
+  "script": 2
+ },
+ {
+  "args": [
+   "status"
+  ],
+  "code": 0,
+  "out": {
+   "desk": null,
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.mac",
+     "left.input",
+     "left.linux",
+     "right.mac",
+     "right.input"
+    ],
+    "restored": [
+     "right.input",
+     "right.mac",
+     "left.linux",
+     "left.input",
+     "left.mac"
+    ],
+    "status": "rolled-back"
+   },
+   "mode": null,
+   "revision": 1,
+   "source": "synthetic",
+   "status": "rolled-back"
+  },
+  "script": 2
+ },
+ {
+  "args": [
+   "simulate",
+   "split"
+  ],
+  "code": 2,
+  "out": {
+   "hardware_confirmed": false,
+   "reason": "automation fenced; archive preview ledger and use a new directory",
+   "status": "blocked"
+  },
+  "script": 2
+ },
+ {
+  "args": [
+   "rehearse-failure",
+   "lost-ack"
+  ],
+  "code": 2,
+  "out": {
+   "hardware_confirmed": false,
+   "reason": "drill requires a new empty synthetic ledger",
+   "status": "blocked"
+  },
+  "script": 2
+ },
+ {
+  "args": [
+   "rehearse-failure",
+   "hotplug"
+  ],
+  "code": 2,
+  "out": {
+   "desk": null,
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.mac"
+    ],
+    "restored": [],
+    "status": "recovery-required"
+   },
+   "mode": null,
+   "revision": 1,
+   "source": "synthetic",
+   "status": "recovery-required"
+  },
+  "script": 3
+ },
+ {
+  "args": [
+   "status"
+  ],
+  "code": 0,
+  "out": {
+   "desk": null,
+   "hardware_confirmed": false,
+   "last": {
+    "attempted": [
+     "left.mac"
+    ],
+    "restored": [],
+    "status": "recovery-required"
+   },
+   "mode": null,
+   "revision": 1,
+   "source": "synthetic",
+   "status": "recovery-required"
+  },
+  "script": 3
+ },
+ {
+  "args": [
+   "doctor"
+  ],
+  "code": 0,
+  "out": {
+   "ddcutil_on_path": true,
+   "hardware_confirmed": false,
+   "io": "no device or endpoint queried",
+   "live": "blocked",
+   "platform": "linux",
+   "requirements": [
+    "per-panel DDC write/read/return and image",
+    "two-host layout detach/restore with internal unchanged",
+    "host session, exclusive writer and assisted recovery",
+    "device identity, paired channels and arrival verification"
+   ],
+   "status": "diagnostic"
+  },
+  "script": -1
+ }
+]

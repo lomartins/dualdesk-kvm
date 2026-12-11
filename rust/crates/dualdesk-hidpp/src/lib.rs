@@ -1,7 +1,7 @@
-//! Codec HID++ puro para Easy-Switch (feature 0x1814 ChangeHost).
+//! Pure HID++ codec for Easy-Switch (feature 0x1814 ChangeHost).
 //!
-//! Sem acesso a dispositivo: o transporte é um trait e o único implementador
-//! deste crate é um fake em memória. Nada aqui abre hidraw, receptor Bolt ou rede.
+//! No device access: the transport is a trait and the only implementor
+//! in this crate is an in-memory fake. Nothing here opens hidraw, a Bolt receiver or the network.
 #![forbid(unsafe_code)]
 
 pub mod changehost;

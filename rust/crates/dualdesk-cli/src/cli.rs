@@ -1,13 +1,15 @@
-//! Despacho da CLI (port de dualdesk/__main__.py). Nenhum caminho escreve em
-//! hardware: `apply` sempre bloqueia e as sondas só existem na versão Python.
+//! CLI dispatch (ported from the former Python `__main__`). No path writes to
+//! hardware: `apply` always blocks and the probes are read-only behind explicit consent.
 
 use crate::handoff;
 use crate::hidplan;
+use crate::probe::Hooks;
 use dualdesk_core::channels::VideoGate;
 use dualdesk_core::drills;
 use dualdesk_core::events;
 use dualdesk_core::ledger::Ledger;
 use dualdesk_core::model::{Mode, SIDES};
+use dualdesk_core::observe;
 use dualdesk_core::wire::{self, COMMAND, LIMIT};
 use dualdesk_core::Blocked;
 use serde_json::{json, Value};
@@ -191,7 +193,7 @@ pub fn dispatch(msg: &Value, dir: &Path, config: Option<&str>) -> Result<Value, 
     }
 }
 
-/// Executor real do `ssh` para `--peer` (opt-in explícito; não usado nos testes).
+/// Real `ssh` runner for `--peer` (explicit opt-in; not used by the tests).
 fn ssh_runner(args: &[String], input: &str) -> Result<(i32, String), Blocked> {
     use std::io::Write;
     use std::process::{Command, Stdio};
@@ -237,7 +239,7 @@ fn mode_arg(a: &Args) -> Result<Mode, Blocked> {
     }
 }
 
-fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
+fn execute(a: &Args, stdin: &mut dyn Read, hooks: &mut Hooks) -> Result<(String, Value), Blocked> {
     let dir = a.state_dir.clone().unwrap_or_else(|| {
         let base = std::env::var_os("XDG_STATE_HOME")
             .map(PathBuf::from)
@@ -277,14 +279,35 @@ fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
             ))
         }
         "probe-layout" | "probe-input" => {
-            if a.peer.is_some() || !a.consent || a.digest.is_none() {
-                return Err(Blocked::new(
-                    "local explicit consent required for a read-only probe",
-                ));
+            if a.peer.is_some() || !a.consent {
+                return Err(Blocked::new(if op == "probe-input" {
+                    "local explicit consent required for a potentially visible GET"
+                } else {
+                    "local explicit consent required for inventory"
+                }));
             }
-            return Err(Blocked::new(
-                "hardware probes are not available in the Rust preview",
-            ));
+            let Some(digest) = a.digest.as_deref() else {
+                return Err(Blocked::new(if op == "probe-input" {
+                    "usage: probe-input --edid-sha256 HEX --consent-read"
+                } else {
+                    "usage: probe-layout --display-sha256 HEX --consent-read"
+                }));
+            };
+            if op == "probe-input" {
+                let code = observe::ddc_input(digest, &hooks.drm_root, &mut *hooks.ddc)?;
+                json!({
+                    "status": "observed-input",
+                    "input_code": code,
+                    "source": "hardware-read-only",
+                    "hardware_confirmed": false,
+                })
+            } else {
+                let mut v = observe::quartz_panel(digest, &mut *hooks.inventory)?;
+                v["status"] = json!("observed-layout");
+                v["source"] = json!("hardware-read-only");
+                v["hardware_confirmed"] = json!(false);
+                v
+            }
         }
         "handoff" => {
             let usage = "usage: handoff (--dry-run|--apply) <plan.json>";
@@ -292,7 +315,7 @@ fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
                 return Err(Blocked::new(usage));
             }
             if a.apply {
-                // antes de ler o plano: nada é aberto
+                // before reading the plan: nothing is opened
                 return Err(Blocked::new(hidplan::APPLY_BLOCKED));
             }
             let [file] = &a.pos[..] else {
@@ -379,9 +402,14 @@ fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
     Ok((op, result))
 }
 
-/// Executa a CLI; devolve (código de saída, JSON impresso).
+/// Runs the CLI against the real system; returns (exit code, printed JSON).
 pub fn run(argv: &[String], stdin: &mut dyn Read) -> (i32, Value) {
-    match parse(argv).and_then(|a| execute(&a, stdin)) {
+    run_with(argv, stdin, &mut Hooks::system())
+}
+
+/// Same as [`run`] with injectable probe hooks (tests use fakes).
+pub fn run_with(argv: &[String], stdin: &mut dyn Read, hooks: &mut Hooks) -> (i32, Value) {
+    match parse(argv).and_then(|a| execute(&a, stdin, hooks)) {
         Ok((op, result)) => {
             let st = result.get("status").and_then(Value::as_str);
             let fenced = matches!(

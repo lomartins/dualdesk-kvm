@@ -23,3 +23,9 @@ unexpected_cfgs = { level = "deny", check-cfg = ["cfg(dualdesk_macos_check)"] }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

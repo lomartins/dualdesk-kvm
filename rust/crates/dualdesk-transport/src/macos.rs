@@ -1,14 +1,14 @@
-//! macOS: IOHIDManager com FFI mínima escrita à mão (sem `io-kit-sys` nem
-//! `core-foundation`, que não estão no cache offline).
+//! macOS: IOHIDManager with minimal hand-written FFI (no `io-kit-sys` or
+//! `core-foundation`, which are not in the offline cache).
 //!
-//! ESTADO DE PROVA: compilado só em macOS (CI `macos-latest`). Em Linux este
-//! módulo recebe apenas type-check com `RUSTFLAGS="--cfg dualdesk_macos_check"`,
-//! sem link e sem execução. Nunca foi rodado contra um IOHIDDevice.
+//! PROOF STATE: compiled on macOS only (CI `macos-latest`). On Linux this
+//! module only gets a type-check with `RUSTFLAGS="--cfg dualdesk_macos_check"`,
+//! with no link and no execution. Never run against an IOHIDDevice.
 //!
-//! Regras iguais às do Linux: `list` só lê propriedades (não chama
-//! `IOHIDDeviceOpen`); `open` exige [`Approved`] presente na descoberta, Logitech
-//! e com página de uso HID++ (0xFF00 receptor/USB, 0xFF43 BLE). O handle só
-//! pode ser usado na thread que o abriu (run loop da thread; tipo `!Send`).
+//! Same rules as Linux: `list` only reads properties (does not call
+//! `IOHIDDeviceOpen`); `open` requires an [`Approved`] present in discovery, Logitech
+//! and with a HID++ usage page (0xFF00 receiver/USB, 0xFF43 BLE). The handle may only
+//! be used on the thread that opened it (thread run loop; `!Send` type).
 #![allow(unsafe_code)]
 
 use crate::backend::{authorize, Approved, DeviceBackend, RawReport};
@@ -36,7 +36,7 @@ type RemovalCallback = extern "C" fn(*mut c_void, IOReturn, *mut c_void);
 const UTF8: u32 = 0x0800_0100; // kCFStringEncodingUTF8
 const SINT32: CFIndex = 3; // kCFNumberSInt32Type
 const REPORT_OUTPUT: u32 = 1; // kIOHIDReportTypeOutput
-const OPTIONS_NONE: u32 = 0; // kIOHIDOptionsTypeNone (nunca Seize: travaria o teclado do Mac)
+const OPTIONS_NONE: u32 = 0; // kIOHIDOptionsTypeNone (never Seize: it would lock the Mac keyboard)
 const HIDPP_PAGES: [u16; 2] = [0xFF00, 0xFF43];
 const INPUT_BUF: usize = 64;
 
@@ -92,11 +92,11 @@ extern "C" {
     );
 }
 
-/// Lê uma propriedade numérica do dispositivo.
+/// Reads a numeric device property.
 fn prop_i32(dev: IOHIDDeviceRef, key: &str) -> Option<i32> {
     let ckey = CString::new(key).ok()?;
-    // SAFETY: `ckey` é C-string válida; a CFString criada é liberada abaixo;
-    // a propriedade devolvida segue a regra Get (não é nossa, não liberar).
+    // SAFETY: `ckey` is a valid C string; the created CFString is released below;
+    // the returned property follows the Get rule (not ours, do not release).
     unsafe {
         let k = CFStringCreateWithCString(std::ptr::null(), ckey.as_ptr(), UTF8);
         if k.is_null() {
@@ -117,7 +117,7 @@ fn prop_string(dev: IOHIDDeviceRef, key: &str) -> String {
         return String::new();
     };
     let mut buf = [0 as c_char; 256];
-    // SAFETY: como em `prop_i32`; `buf` tem o tamanho informado ao CF.
+    // SAFETY: as in `prop_i32`; `buf` has the size given to CF.
     unsafe {
         let k = CFStringCreateWithCString(std::ptr::null(), ckey.as_ptr(), UTF8);
         if k.is_null() {
@@ -141,7 +141,7 @@ fn u16_prop(dev: IOHIDDeviceRef, key: &str) -> Option<u16> {
     u16::try_from(prop_i32(dev, key)?).ok()
 }
 
-/// Dispositivo retido (CFRetain) + nó descrito.
+/// Retained device (CFRetain) + described node.
 struct Found {
     dev: IOHIDDeviceRef,
     node: HidNode,
@@ -183,10 +183,10 @@ fn describe(dev: IOHIDDeviceRef) -> Option<HidNode> {
     })
 }
 
-/// Enumera via IOHIDManager sem abrir nenhum dispositivo.
+/// Enumerates through IOHIDManager without opening any device.
 fn enumerate() -> Result<Vec<Found>, DiscoveryError> {
-    // SAFETY: manager e set seguem a regra Create/Copy e são liberados aqui;
-    // cada dispositivo guardado recebe CFRetain próprio antes do set sair.
+    // SAFETY: manager and set follow the Create/Copy rule and are released here;
+    // each stored device gets its own CFRetain before the set goes away.
     unsafe {
         let mgr = IOHIDManagerCreate(std::ptr::null(), 0);
         if mgr.is_null() {
@@ -235,8 +235,8 @@ extern "C" fn on_report(
     let Ok(len) = usize::try_from(len) else {
         return;
     };
-    // SAFETY: `ctx` é o Box<Inbox> vivo do handle (desregistrado no Drop antes
-    // de liberar); o IOKit garante `len` bytes válidos em `report`.
+    // SAFETY: `ctx` is the live Box<Inbox> of the handle (unregistered in Drop before
+    // releasing); IOKit guarantees `len` valid bytes in `report`.
     unsafe {
         let inbox = &mut *ctx.cast::<Inbox>();
         let data = std::slice::from_raw_parts(report, len.min(INPUT_BUF));
@@ -268,7 +268,7 @@ impl RawReport for MacHidHandle {
                 reason: "empty report".into(),
             });
         };
-        // SAFETY: `dev` aberto e retido; o buffer vive durante a chamada síncrona.
+        // SAFETY: `dev` is open and retained; the buffer lives during the synchronous call.
         let r = unsafe {
             IOHIDDeviceSetReport(
                 self.dev,
@@ -288,8 +288,8 @@ impl RawReport for MacHidHandle {
     fn read_report(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, IoFault> {
         let deadline = Instant::now() + timeout;
         loop {
-            // SAFETY: `inbox` é nosso Box; callbacks só rodam dentro de
-            // CFRunLoopRunInMode nesta mesma thread, nunca em paralelo.
+            // SAFETY: `inbox` is our Box; callbacks only run inside
+            // CFRunLoopRunInMode on this same thread, never in parallel.
             let inbox = unsafe { &mut *self.inbox };
             if let Some(r) = inbox.reports.pop_front() {
                 return Ok(Some(r));
@@ -301,8 +301,8 @@ impl RawReport for MacHidHandle {
             if left.is_zero() {
                 return Ok(None);
             }
-            // SAFETY: modo padrão do run loop corrente; retorna após uma fonte
-            // ou ao fim de `left`.
+            // SAFETY: default mode of the current run loop; returns after one source
+            // or at the end of `left`.
             unsafe {
                 CFRunLoopRunInMode(kCFRunLoopDefaultMode, left.as_secs_f64().min(0.05), 1);
             }
@@ -312,8 +312,8 @@ impl RawReport for MacHidHandle {
 
 impl Drop for MacHidHandle {
     fn drop(&mut self) {
-        // SAFETY: desfaz exatamente o que `open` fez, na ordem inversa, antes de
-        // liberar o contexto e o buffer que os callbacks referenciam.
+        // SAFETY: undoes exactly what `open` did, in reverse order, before
+        // releasing the context and the buffer that the callbacks reference.
         unsafe {
             IOHIDDeviceRegisterInputReportCallback(
                 self.dev,
@@ -351,8 +351,8 @@ impl DeviceBackend for IoHidBackend {
             .iter()
             .find(|f| f.node.path == node.path)
             .ok_or(OpenError::NotFound)?;
-        // SAFETY: `f.dev` retido por `Found`; retemos de novo para o handle.
-        // Contexto e buffer são Box vazados e devolvidos no Drop do handle.
+        // SAFETY: `f.dev` is retained by `Found`; we retain it again for the handle.
+        // Context and buffer are leaked Boxes returned in the handle's Drop.
         unsafe {
             let r = IOHIDDeviceOpen(f.dev, OPTIONS_NONE);
             if r != 0 {

@@ -1,5 +1,5 @@
-//! Fixa o contrato JSON de estado/eventos para qualquer casca (Rust UI ou
-//! SwiftUI). Mudar uma chave aqui é quebra de API: exige versão nova.
+//! Pins the JSON contract of state/events for any shell (Rust UI or
+//! SwiftUI). Changing a key here is an API break: it needs a new version.
 
 use dualdesk_core::channels::VideoGate;
 use dualdesk_core::edge::{locate_edge, Detector, EdgeConfig};

@@ -1,4 +1,4 @@
-//! Linux `/dev/hidraw*` (e qualquer fd unix: os testes usam socketpair/pty).
+//! Linux `/dev/hidraw*` (and any unix fd: the tests use socketpair/pty).
 
 use crate::backend::{authorize, Approved, DeviceBackend, RawReport};
 use crate::discovery::{self, DiscoveryError, HidNode};
@@ -12,7 +12,7 @@ use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// Maior relatório lido (HID++ longo = 20; folga para DJ 0x21 = 32).
+/// Largest report read (long HID++ = 20; headroom for DJ 0x21 = 32).
 pub const READ_BUF: usize = 64;
 
 pub struct FdReport {
@@ -20,7 +20,7 @@ pub struct FdReport {
 }
 
 impl FdReport {
-    /// Adota um fd já aberto e o põe em modo não bloqueante.
+    /// Adopts an already open fd and puts it in non-blocking mode.
     pub fn from_fd(fd: OwnedFd) -> Result<FdReport, IoFault> {
         let flags = fcntl_getfl(&fd).map_err(|e| io_errno(e.raw_os_error()))?;
         fcntl_setfl(&fd, flags | OFlags::NONBLOCK).map_err(|e| io_errno(e.raw_os_error()))?;
@@ -29,7 +29,7 @@ impl FdReport {
 }
 
 impl RawReport for FdReport {
-    /// Uma única tentativa não bloqueante (EINTR repete); fila cheia = `WouldBlock`.
+    /// A single non-blocking attempt (EINTR retries); full queue = `WouldBlock`.
     fn write_report(&mut self, report: &[u8]) -> Result<(), IoFault> {
         if report.is_empty() {
             return Err(IoFault::Refused {
@@ -51,7 +51,7 @@ impl RawReport for FdReport {
         }
     }
 
-    /// `poll` com prazo e leitura não bloqueante; EOF/EIO/ENODEV = desconexão.
+    /// `poll` with a deadline and a non-blocking read; EOF/EIO/ENODEV = disconnection.
     fn read_report(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, IoFault> {
         let deadline = Instant::now() + timeout;
         let mut buf = [0u8; READ_BUF];
@@ -105,8 +105,8 @@ impl DeviceBackend for HidrawBackend {
         discovery::list(&self.sysfs_root, &self.dev_root)
     }
 
-    /// Autoriza ANTES de qualquer syscall no nó; depois abre não bloqueante,
-    /// confere char device e toma `flock` exclusivo não bloqueante.
+    /// Authorizes BEFORE any syscall on the node; then opens non-blocking,
+    /// checks it is a char device and takes an exclusive non-blocking `flock`.
     fn open(&self, approved: &Approved) -> Result<FdReport, OpenError> {
         let nodes = self.list().map_err(|e| OpenError::NotApproved {
             reason: format!("discovery failed: {e:?}"),

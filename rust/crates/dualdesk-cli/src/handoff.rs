@@ -1,7 +1,7 @@
-//! Borda -> ChangeHost nativo (HID++ 0x1814 fn1), só contra transporte falso
-//! em memória. Ordem: disparo -> gate de vídeo (falha fechada) -> mouse ->
-//! `mouse_to_keyboard_ms` -> teclado. Sucesso = quadro enviado; a chegada
-//! fica "unverified" até observação externa.
+//! Edge -> native ChangeHost (HID++ 0x1814 fn1), against an in-memory fake
+//! transport only. Order: trigger -> video gate (fail closed) -> mouse ->
+//! `mouse_to_keyboard_ms` -> keyboard. Success = frame sent; arrival
+//! stays "unverified" until an external observation.
 
 use dualdesk_core::channels::VideoGate;
 use dualdesk_core::edge::{locate_edge, Detector, EdgeConfig};
@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 pub const API: &str = "dualdesk-events/v1";
 pub const MOUSE_TO_KEYBOARD_MS: u64 = 150;
-/// Slots fixos do receptor falso (como na mesa de referência).
+/// Fixed slots of the fake receiver (as on the reference desk).
 pub const FAKE_SLOTS: [(&str, u8, u16); 2] = [("mouse", 3, 0xB042), ("keyboard", 1, 0xB367)];
 pub const FAKE_FEATURES: [u16; 3] = [0x0001, 0x0003, 0x1814];
 

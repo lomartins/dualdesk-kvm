@@ -1,5 +1,5 @@
-//! Tabelas de erro HID++ 1.0 (sub-id 0x8F) e 2.0 (sub-id 0xFF) e
-//! classificação de uma resposta frente à requisição enviada.
+//! HID++ 1.0 (sub-id 0x8F) and 2.0 (sub-id 0xFF) error tables and
+//! classification of a reply against the request that was sent.
 
 use crate::frame::Frame;
 use serde::Serialize;
@@ -69,8 +69,8 @@ pub enum ReplyClass {
 pub const SUB_ID_ERROR_10: u8 = 0x8F;
 pub const SUB_ID_ERROR_20: u8 = 0xFF;
 
-/// Classifica `reply` em relação a `request`. Qualquer quadro que não seja a
-/// resposta (mesmo dispositivo, mesmo índice e mesmo `function|swid`) é `Unrelated`.
+/// Classifies `reply` relative to `request`. Any frame that is not the
+/// answer (same device, same index and same `function|swid`) is `Unrelated`.
 pub fn classify(request: &Frame, reply: &Frame) -> ReplyClass {
     if reply.device != request.device {
         return ReplyClass::Unrelated;

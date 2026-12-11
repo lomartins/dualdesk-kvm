@@ -1,4 +1,4 @@
-//! Port de tests/test_ssh.py e da parte sem CLI de tests/test_wire_roundtrip.py.
+//! Port of the former tests/test_ssh.py and the CLI-free part of tests/test_wire_roundtrip.py.
 
 use dualdesk_core::wire::{remote_with, ssh_args, COMMAND};
 use serde_json::{json, Value};
@@ -79,7 +79,7 @@ fn real_openssh_parses_restricted_arguments_offline() {
     }
     let (_t, cfg) = peer();
     let mut cmd = ssh_args(&cfg).unwrap();
-    cmd.insert(1, "-G".into()); // imprime a configuração efetiva e sai; sem conexão
+    cmd.insert(1, "-G".into()); // prints the effective configuration and exits; no connection
     let out = std::process::Command::new(&cmd[0])
         .args(&cmd[1..])
         .output()

@@ -12,7 +12,7 @@ fn link() -> Link {
 }
 
 fn mouse(current_host: u8) -> FakeDevice {
-    // índices 1.. pela posição; 0x1814 fica no índice 3
+    // indexes 1.. by position; 0x1814 sits at index 3
     FakeDevice::new(0xB042, &[0x0001, 0x0003, 0x1814], 3, current_host)
 }
 

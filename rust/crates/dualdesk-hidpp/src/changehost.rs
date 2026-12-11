@@ -1,8 +1,8 @@
-//! Feature 0x1814 ChangeHost e IRoot getFeature (0x0000).
+//! Feature 0x1814 ChangeHost and IRoot getFeature (0x0000).
 //!
-//! Numeração: o canal Easy-Switch impresso no teclado/mouse é 1..=3; o índice de
-//! host HID++ é 0..=2. O Solaar mostra "Host N" 0-based em HOSTS INFO e aceita
-//! `change-host` 1-based; aqui a conversão é explícita em [`Channel`].
+//! Numbering: the Easy-Switch channel printed on the keyboard/mouse is 1..=3; the HID++
+//! host index is 0..=2. Solaar shows "Host N" 0-based in HOSTS INFO and accepts
+//! 1-based `change-host`; here the conversion is explicit in [`Channel`].
 
 use crate::frame::{CodecError, Frame, ReportKind};
 use serde::Serialize;
@@ -54,9 +54,9 @@ impl From<CodecError> for ChangeHostError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Link {
-    /// Dispositivo pareado num receptor (slot 1..=6), quadros curtos quando cabem.
+    /// Device paired to a receiver (slot 1..=6), short frames when they fit.
     Receiver { slot: u8 },
-    /// Bluetooth direto: device 0xFF, só quadros longos.
+    /// Direct Bluetooth: device 0xFF, long frames only.
     Bluetooth,
 }
 
@@ -112,7 +112,7 @@ pub fn get_feature(link: Link, swid: u8, feature: u16) -> Result<Frame, ChangeHo
     build(link, FEATURE_ROOT_INDEX, 0, swid, &feature.to_be_bytes())
 }
 
-/// `[index, type, version]`; índice 0 = feature ausente.
+/// `[index, type, version]`; index 0 = feature absent.
 pub fn parse_feature_reply(params: &[u8]) -> Option<FeatureInfo> {
     match params {
         [index, flags, version, ..] if *index != 0 => Some(FeatureInfo {
@@ -128,7 +128,7 @@ pub fn get_host_info(link: Link, index: u8, swid: u8) -> Result<Frame, ChangeHos
     build(link, index, FN_GET_HOST_INFO, swid, &[])
 }
 
-/// fn0 -> `[count, current]`, current 0-based. Fora de 1..=3 ou incoerente = recusa.
+/// fn0 -> `[count, current]`, current 0-based. Outside 1..=3 or incoherent = refusal.
 pub fn parse_host_info(params: &[u8]) -> Result<HostInfo, ChangeHostError> {
     match params {
         [count, current, ..] if (1..=MAX_CHANNELS).contains(count) && current < count => {
@@ -141,7 +141,7 @@ pub fn parse_host_info(params: &[u8]) -> Result<HostInfo, ChangeHostError> {
     }
 }
 
-/// fn1 `[host_index]`. O dispositivo não responde; o link cai se a troca ocorrer.
+/// fn1 `[host_index]`. The device does not answer; the link drops if the switch happens.
 pub fn set_current_host(
     link: Link,
     index: u8,

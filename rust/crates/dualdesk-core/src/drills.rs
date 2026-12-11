@@ -1,4 +1,4 @@
-//! Falhas determinísticas num ledger de prévia novo. Sem adaptadores de dispositivo.
+//! Deterministic faults in a new preview ledger. No device adapters.
 
 use crate::ledger::{Ledger, Model};
 use crate::model::{input_code, Desk, DeskFault, Host, Mode, Simulator, World};
@@ -7,9 +7,9 @@ use serde_json::Value;
 
 pub const FAULTS: [&str; 2] = ["lost-ack", "hotplug"];
 
-/// Perde o ack depois de o segundo painel mudar para o Mac.
+/// Loses the ack after the second panel switches to the Mac.
 struct LostAck(Simulator);
-/// Cada escrita é seguida de um replug (época nova).
+/// Every write is followed by a replug (new epoch).
 struct Replug(Simulator);
 
 impl Desk for LostAck {

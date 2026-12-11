@@ -1,6 +1,6 @@
-//! IPC do Hyprland só leitura: apenas `j/cursorpos` e `j/monitors`, conexão
-//! nova por consulta, timeout e limite de tamanho. Port de dualdesk/hypr.py.
-//! A CLI deste workspace não chama este módulo contra um compositor real.
+//! Read-only Hyprland IPC: only `j/cursorpos` and `j/monitors`, a new connection
+//! per query, timeout and size limit (ported from the former Python `hypr`).
+//! The CLI of this workspace does not call this module against a real compositor.
 
 use crate::Blocked;
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
@@ -95,7 +95,7 @@ impl<'de> Visitor<'de> for StrictVisitor {
     }
 }
 
-/// JSON estrito: chave duplicada, NaN/Infinity e JSON inválido = Blocked.
+/// Strict JSON: duplicate key, NaN/Infinity and invalid JSON = Blocked.
 pub fn strict_json(raw: &[u8]) -> Result<Value, Blocked> {
     serde_json::from_slice::<Strict>(raw)
         .map(|s| s.0)
