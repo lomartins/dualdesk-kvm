@@ -1,6 +1,6 @@
 # DualDesk KVM
 
-[English](../README.md) · [Prévia v0.1.0a1](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [Testes da CLI](https://github.com/lomartins/dualdesk-kvm/actions/workflows/test.yml) · [MIT](../LICENSE)
+[English](../README.md) · [Prévia v0.1.0a1](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [Testes da CLI](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) · [MIT](../LICENSE)
 
 **Ensaie como dois monitores externos e os periféricos compartilhados passam entre Linux e macOS.** A CLI em Python planeja e simula as transições. Ela não troca hardware, não mexe na tela interna, não instala serviço em segundo plano nem oferece agente Windows.
 
@@ -37,7 +37,7 @@ python3 tools/replay.py
 
 ## Evidências e limites
 
-Os testes locais no Linux cobrem 29 testes unitários, instalação e replay. O [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/test.yml) testa a CLI offline em runners Ubuntu e macOS, sem uma mesa física. Os testes dos observadores de leitura usam dados sintéticos. A troca física não está disponível; não há validação de compatibilidade ou latência de hardware.
+Os testes locais no Linux cobrem 29 testes unitários, instalação e replay. O [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) testa a CLI offline em runners Ubuntu e macOS, sem uma mesa física. Os testes dos observadores de leitura usam dados sintéticos. A troca física não está disponível; não há validação de compatibilidade ou latência de hardware.
 
 [Guia de operação e recuperação](operations.md) · [Como reproduzir os testes](../STATUS.md) · [Origens e avisos de terceiros](../ORIGINS.md)
 

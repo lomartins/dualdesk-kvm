@@ -1,0 +1,159 @@
+name: ci
+
+# Single entry point for automated checks. The job `ci-gate` at the bottom is
+# the only check a branch ruleset needs to require (.github/rulesets/main.json).
+# Design and local reproduction: docs/ci.md.
+#
+# Actions are pinned by commit SHA (resolved via the GitHub API from the
+# release tag in the trailing comment). Dependabot keeps them current.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per ref. Superseded pull request runs are cancelled; runs on main
+# are never cancelled, so every commit on main keeps its own ci-gate result
+# (release.yml refuses to ship a SHA without a green ci-gate).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  lint:
+    name: lint (actionlint, shellcheck, bash -n)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools from hash-locked requirements
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/python" -m pip install -q --require-hashes -r .github/requirements/lint.txt
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+      - name: bash -n and shellcheck on every tracked shell script
+        run: |
+          set -euo pipefail
+          shellcheck --version | sed -n 2p
+          files=()
+          while IFS= read -r f; do files+=("$f"); done < <(git ls-files '*.sh')
+          printf '%s\n' "${files[@]}"
+          for f in "${files[@]}"; do bash -n "$f"; done
+          # warning and above; style/info findings are advisory only
+          shellcheck --severity=warning "${files[@]}"
+      - name: actionlint (runs shellcheck on every run block too)
+        run: |
+          actionlint --version | head -n 1
+          actionlint -color
+
+  secrets:
+    name: gitleaks (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (version and checksum pinned in env)
+        run: |
+          set -euo pipefail
+          tgz="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$tgz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+      - name: gitleaks git (every commit reachable from this checkout)
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 --verbose .
+      - name: gitleaks dir (working tree)
+        run: |
+          "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --exit-code 1 .
+
+  python:
+    name: python ${{ matrix.python }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        include:
+          # The package is pure Python with no dependencies, so macOS runs the
+          # oldest and newest supported versions only. This keeps the macOS
+          # fan-out at four jobs per run (two here, two in rust.yml), below
+          # the five concurrent macOS jobs a free account gets.
+          - os: macos-latest
+            python: '3.10'
+          - os: macos-latest
+            python: '3.14'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: unittest
+        run: python -m unittest discover -s tests -v
+      - name: Install without dependencies
+        run: python -m pip install --no-deps .
+      - name: Installed CLI smoke (no hardware)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          dualdesk doctor
+          dualdesk plan all-mac
+          dualdesk --state-dir "$RUNNER_TEMP/preview" simulate split
+          dualdesk --state-dir "$RUNNER_TEMP/preview" status
+          python "$GITHUB_WORKSPACE/tools/replay.py"
+      - name: Release metadata is consistent (pyproject.toml vs rust/Cargo.toml)
+        run: python scripts/release/version.py check
+
+  rust:
+    name: rust
+    # fmt, clippy -D warnings, cargo test --locked, release build and smoke on
+    # ubuntu-latest, macos-latest (arm64) and macos-15-intel (x86_64), plus
+    # the MSRV job. macos-15-intel stays because the released universal
+    # binary ships an x86_64 slice that no arm64 runner executes (no Rosetta).
+    uses: ./.github/workflows/rust.yml
+
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs: [lint, secrets, python, rust]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every required job must have succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          bad = {name: job["result"] for name, job in needs.items() if job["result"] != "success"}
+          for name, job in sorted(needs.items()):
+              print(f"{name:10s} {job['result']}")
+          if not needs:
+              sys.exit("ci-gate: no dependencies were evaluated")
+          if bad:
+              # failure, cancelled and skipped all block: nothing here is optional.
+              sys.exit(f"ci-gate: not green: {bad}")
+          print("ci-gate: all required jobs succeeded")
+          EOF

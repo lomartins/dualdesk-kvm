@@ -38,7 +38,7 @@ The integration point is a *fresh observed keyboard arrival*, not a physical key
 
 | Path | Linux | macOS | Evidence |
 |---|---|---|---|
-| Plan, simulate, status, hook, restricted RPC | Offline CLI | Same offline CLI | Local Linux checks and the [CI runner matrix](https://github.com/lomartins/dualdesk-kvm/actions/workflows/test.yml); no physical desk or end-to-end private SSH test |
+| Plan, simulate, status, hook, restricted RPC | Offline CLI | Same offline CLI | Local Linux checks and the [CI runner matrix](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml); no physical desk or end-to-end private SSH test |
 | Physical input observation | DisplayPort DRM + unique direct AUX child + `ddcutil --brief` | No DDC backend | Linux identity/runner fixtures; no physical GET in this release test |
 | Physical external layout observation | Not shipped | CoreGraphics online list, active/asleep/pixel size | Synthetic inventory; native framework needs authorized on-device validation |
 | Physical DDC SET, layout attach/detach, internal display actions, HID writes | No | No | No writer backend or bypass; `apply` blocked |

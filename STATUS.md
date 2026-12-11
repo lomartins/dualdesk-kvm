@@ -1,6 +1,6 @@
 # Preview status: 0.1.0a1
 
-[GitHub prerelease](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [CI results](https://github.com/lomartins/dualdesk-kvm/actions/workflows/test.yml) · [License and origins](ORIGINS.md) · [Guia em português](docs/pt-BR.md)
+[GitHub prerelease](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [CI results](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) · [License and origins](ORIGINS.md) · [Guia em português](docs/pt-BR.md)
 
 This preview covers simulation and permission/safety modeling. Local checks ran on Linux. The GitHub Actions matrix exercises the offline CLI on Ubuntu and macOS with Python 3.10 and 3.13; see the run page for results. Neither checks a physical Mac, HID device, DDC GET/SET, compositor, KVM endpoint or Deskflow session. Windows is not supported as an agent. Physical switching is unavailable and hardware latency is unknown.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Registra uma rodada RED/GREEN em TDD-LOG.md: tools/tdd.sh RED|GREEN "fatia" <args do cargo test>
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 phase=$1; label=$2; shift 2
 out=$(cargo test --offline "$@" 2>&1)
 code=$?

@@ -1,26 +1,79 @@
 name: release-macos
 
 # Builds the macOS .dmg on a real macOS runner (the official route), checks it
-# with hdiutil, and uploads it as a workflow artifact. Only a pushed tag v*
-# attaches the files to a GitHub release, and that release is created as a
-# DRAFT when it does not exist yet: publishing stays a manual decision.
+# with hdiutil, and uploads it as a workflow artifact together with a tarball
+# of the universal binary.
 #
-# The linux-cross-* jobs are an experiment (never run on tags): build the
-# same image on Ubuntu with cargo-zigbuild + xorriso + libdmg-hfsplus, then
-# let a macOS runner judge it. They do not feed any release.
+# Since feature/ci-pipeline this workflow never creates or edits a GitHub
+# release. release.yml calls it (workflow_call) and owns the draft release,
+# SHA256SUMS, provenance attestations and the Homebrew cask. See docs/ci.md.
+#
+# The linux-cross-* jobs are an experiment: build the same image on Ubuntu with
+# cargo-zigbuild + xorriso + libdmg-hfsplus, then let a macOS runner judge it.
+# They run on pull requests that touch the packaging and on manual runs, never
+# inside a release, and they do not feed any release.
 
 on:
-  push:
-    branches: [main, 'feature/**']
-    tags: ['v*']
+  pull_request:
+    paths:
+      - 'scripts/macos/**'
+      - 'scripts/linux/**'
+      - '.github/workflows/release-macos.yml'
   workflow_dispatch:
+    inputs:
+      linux_cross:
+        description: Also run the experimental Linux-built images
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      version:
+        description: Version used in file names (PEP 440, tag without v). Empty = pyproject.toml.
+        type: string
+        default: ''
+      linux_cross:
+        type: boolean
+        default: false
+      sign:
+        description: Developer ID signing; needs the APPLE_* secrets below. Off by default.
+        type: boolean
+        default: false
+      notarize:
+        description: Apple notarization (needs sign and the notary secrets). Off by default.
+        type: boolean
+        default: false
+    secrets:
+      APPLE_CERTIFICATE_P12_BASE64:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_CODESIGN_IDENTITY:
+        required: false
+      APPLE_NOTARY_API_KEY_P8_BASE64:
+        required: false
+      APPLE_NOTARY_API_KEY_ID:
+        required: false
+      APPLE_NOTARY_API_ISSUER_ID:
+        required: false
+    outputs:
+      name:
+        description: Base name of the image, e.g. DualDesk-KVM-0.1.0a1-macos-universal
+        value: ${{ jobs.macos-dmg.outputs.name }}
+      version:
+        description: PEP 440 version used in the file names
+        value: ${{ jobs.macos-dmg.outputs.version }}
+      artifact:
+        description: Name of the uploaded workflow artifact
+        value: ${{ jobs.macos-dmg.outputs.artifact }}
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name under workflow_call, so a release run
+# never shares a group with a pull request run of this file.
 concurrency:
-  group: release-macos-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: release-macos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MACOSX_DEPLOYMENT_TARGET: '11.0'
@@ -32,20 +85,34 @@ jobs:
     timeout-minutes: 30
     outputs:
       name: ${{ steps.version.outputs.name }}
+      version: ${{ steps.version.outputs.version }}
+      artifact: ${{ steps.version.outputs.artifact }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (tag resolved via GitHub API, actions/checkout)
+        with:
+          persist-credentials: false
 
-      - name: Version from rust/Cargo.toml (tag must match)
+      - name: Version (pyproject.toml == rust/Cargo.toml; tag must match)
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' rust/Cargo.toml | head -n 1)
-          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "${GITHUB_REF_NAME#v}" != "$v" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match rust/Cargo.toml version $v"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            python3 scripts/release/version.py check --tag "$GITHUB_REF_NAME"
+          else
+            python3 scripts/release/version.py check
+          fi
+          v=$(python3 scripts/release/version.py github-output | sed -n 's/^version=//p')
+          if [ -n "$INPUT_VERSION" ] && [ "$INPUT_VERSION" != "$v" ]; then
+            echo "::error::input version $INPUT_VERSION does not match pyproject.toml $v"
             exit 1
           fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "name=DualDesk-KVM-$v-macos-universal" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$v"
+            echo "name=DualDesk-KVM-$v-macos-universal"
+            echo "artifact=dualdesk-macos-dmg-$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Toolchain
         run: |
@@ -61,11 +128,58 @@ jobs:
         working-directory: rust
         run: cargo test --workspace --locked
 
+      - name: Signing keychain (only when sign/notarize is requested)
+        if: inputs.sign || inputs.notarize
+        env:
+          P12: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_CODESIGN_IDENTITY }}
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_API_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_API_ISSUER_ID }}
+          NOTARIZE: ${{ inputs.notarize }}
+        run: |
+          set -euo pipefail
+          for v in P12 P12_PASSWORD IDENTITY; do
+            if [ -z "${!v}" ]; then echo "::error::signing requested but secret for $v is empty"; exit 1; fi
+          done
+          kc="$RUNNER_TEMP/dualdesk-signing.keychain-db"
+          kcpw=$(openssl rand -hex 24)
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" > /dev/null
+          {
+            echo "DUALDESK_CODESIGN_IDENTITY=$IDENTITY"
+            echo "DUALDESK_CODESIGN_KEYCHAIN=$kc"
+          } >> "$GITHUB_ENV"
+          flags="--codesign"
+          if [ "$NOTARIZE" = "true" ]; then
+            for v in NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER; do
+              if [ -z "${!v}" ]; then echo "::error::notarization requested but secret for $v is empty"; exit 1; fi
+            done
+            printf '%s' "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+            xcrun notarytool store-credentials dualdesk-notary \
+              --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+            rm -f "$RUNNER_TEMP/notary.p8"
+            echo "DUALDESK_NOTARY_PROFILE=dualdesk-notary" >> "$GITHUB_ENV"
+            flags="--codesign --notarize"
+          fi
+          echo "DMG_FLAGS=$flags" >> "$GITHUB_ENV"
+
       - name: Build universal binary and .dmg
         env:
-          # From rust/Cargo.toml; build-dmg.sh rejects anything outside [A-Za-z0-9._+-].
+          # build-dmg.sh rejects anything outside [A-Za-z0-9._+-].
           DUALDESK_VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/macos/build-dmg.sh --out "$RUNNER_TEMP/dist"
+        run: |
+          set -euo pipefail
+          # DMG_FLAGS is empty (ad-hoc signature) unless the signing step ran;
+          # word splitting is intended (two fixed flags at most).
+          # shellcheck disable=SC2086
+          ./scripts/macos/build-dmg.sh --out "$RUNNER_TEMP/dist" ${DMG_FLAGS:-}
 
       - name: Inspect the image
         env:
@@ -113,49 +227,43 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Universal binary tarball (taken from the verified image)
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mnt="$RUNNER_TEMP/mnt-tar"
+          base="dualdesk-$VERSION-macos-universal"
+          mkdir -p "$mnt" "$RUNNER_TEMP/pkg/$base"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$RUNNER_TEMP/dist/$NAME.dmg"
+          trap 'hdiutil detach "$mnt" || true' EXIT
+          cp "$mnt/dualdesk" "$RUNNER_TEMP/pkg/$base/dualdesk"
+          cp LICENSE README.md "$RUNNER_TEMP/pkg/$base/"
+          tar -C "$RUNNER_TEMP/pkg" -czf "$RUNNER_TEMP/dist/$base.tar.gz" "$base"
+          cd "$RUNNER_TEMP/dist"
+          shasum -a 256 "$base.tar.gz" | tee "$base.tar.gz.sha256"
+          tar -tzvf "$base.tar.gz"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (tag resolved via GitHub API, actions/upload-artifact)
         with:
-          name: dualdesk-macos-dmg-${{ github.sha }}
+          name: ${{ steps.version.outputs.artifact }}
           path: |
             ${{ runner.temp }}/dist/${{ steps.version.outputs.name }}.dmg
             ${{ runner.temp }}/dist/${{ steps.version.outputs.name }}.dmg.sha256
+            ${{ runner.temp }}/dist/dualdesk-${{ steps.version.outputs.version }}-macos-universal.tar.gz
+            ${{ runner.temp }}/dist/dualdesk-${{ steps.version.outputs.version }}-macos-universal.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14
 
-  attach-to-release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: macos-dmg
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (tag resolved via GitHub API, actions/download-artifact)
-        with:
-          name: dualdesk-macos-dmg-${{ github.sha }}
-          path: dist
-      - name: Attach to release (draft if it does not exist)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          NAME: ${{ needs.macos-dmg.outputs.name }}
-        run: |
-          set -euo pipefail
-          cd dist
-          sha256sum -c "$NAME.dmg.sha256"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-              --notes "Draft created by release-macos. Unsigned macOS preview; see docs/macos-dmg.md."
-          fi
-          gh release upload "$TAG" "$NAME.dmg" "$NAME.dmg.sha256" --clobber
-
   linux-cross-experimental:
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && (github.event_name == 'pull_request' || inputs.linux_cross) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (tag resolved via GitHub API, actions/checkout)
+        with:
+          persist-credentials: false
       - name: Tools (zig, cargo-zigbuild, xorriso, libdmg-hfsplus at a pinned commit)
         run: |
           set -euo pipefail
