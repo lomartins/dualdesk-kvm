@@ -4,3 +4,4 @@
 
 pub mod cli;
 pub mod handoff;
+pub mod hidplan;

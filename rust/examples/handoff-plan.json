@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "target": "mac",
+  "receiver_path": "/dev/hidraw2",
+  "devices": {
+    "keyboard": {
+      "slot": 1,
+      "wpid": "B367",
+      "channels": {
+        "linux": 1,
+        "mac": 2
+      }
+    },
+    "mouse": {
+      "slot": 3,
+      "wpid": "B042",
+      "channels": {
+        "linux": 1,
+        "mac": 2
+      }
+    }
+  }
+}

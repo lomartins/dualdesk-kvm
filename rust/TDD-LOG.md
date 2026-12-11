@@ -291,3 +291,195 @@ test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
 ```
+
+### RED — transport: descoberta sysfs somente leitura
+
+`cargo test --offline -p dualdesk-transport --test discovery` → exit 101
+
+```
+test hid_id_parses_bus_vendor_product ... FAILED
+test hidpp_descriptor_needs_vendor_page_and_report_10_or_11 ... FAILED
+test only_plain_hidraw_names_are_accepted ... FAILED
+test uevent_fields_are_extracted_and_unknown_keys_ignored ... FAILED
+test missing_hidraw_class_is_an_error_not_an_empty_list ... FAILED
+test interface_comes_from_phys_suffix ... FAILED
+test oversized_uevent_is_cut_at_the_read_limit ... FAILED
+test node_json_is_flat_and_stable ... FAILED
+test list_finds_bolt_pairs_and_bluetooth_and_skips_others ... FAILED
+test list_is_read_only_and_never_needs_dev ... FAILED
+thread 'hid_id_parses_bus_vendor_product' (2687281) panicked at crates/dualdesk-transport/src/discovery.rs:75:5:
+thread 'hidpp_descriptor_needs_vendor_page_and_report_10_or_11' (2687282) panicked at crates/dualdesk-transport/src/discovery.rs:93:5:
+```
+
+### GREEN — transport: descoberta sysfs somente leitura
+
+`cargo test --offline -p dualdesk-transport --test discovery` → exit 0
+
+```
+
+```
+
+### RED — transport: política de abertura, EACCES/EBUSY, errno
+
+`cargo test --offline -p dualdesk-transport --test open` → exit 101
+
+```
+test approval_requires_an_explicit_absolute_path ... FAILED
+test errno_maps_to_stable_open_categories ... FAILED
+test errno_maps_to_stable_io_faults ... FAILED
+test backend_list_is_the_read_only_discovery ... FAILED
+test regular_file_is_not_a_char_device ... FAILED
+test second_open_is_busy_until_the_first_handle_drops ... FAILED
+test authorize_accepts_only_discovered_logitech_hidpp_nodes ... FAILED
+test missing_node_is_not_found ... FAILED
+test unapproved_node_is_refused_before_any_open ... FAILED
+test eacces_is_permission_denied ... FAILED
+thread 'approval_requires_an_explicit_absolute_path' (2692349) panicked at crates/dualdesk-transport/src/backend.rs:30:9:
+thread 'errno_maps_to_stable_open_categories' (2692354) panicked at crates/dualdesk-transport/src/error.rs:34:5:
+```
+
+### GREEN — transport: política de abertura, EACCES/EBUSY, errno
+
+`cargo test --offline -p dualdesk-transport --test open` → exit 0
+
+```
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+### RED — transport: handle fd (socketpair/pty), prazos, desconexão
+
+`cargo test --offline -p dualdesk-transport --test fd` → exit 101
+
+```
+test closed_peer_is_a_disconnect_on_read_and_write ... FAILED
+test empty_report_is_refused_without_writing ... FAILED
+test full_queue_returns_would_block_instead_of_blocking ... FAILED
+test reports_keep_their_boundaries_both_ways ... FAILED
+test silent_peer_times_out_within_the_deadline ... FAILED
+test pty_hangup_behaves_like_hidraw_unplug ... FAILED
+thread 'closed_peer_is_a_disconnect_on_read_and_write' (2697011) panicked at crates/dualdesk-transport/src/hidraw.rs:34:9:
+thread 'empty_report_is_refused_without_writing' (2697012) panicked at crates/dualdesk-transport/src/hidraw.rs:30:9:
+thread 'full_queue_returns_would_block_instead_of_blocking' (2697013) panicked at crates/dualdesk-transport/src/hidraw.rs:30:9:
+thread 'reports_keep_their_boundaries_both_ways' (2697015) panicked at crates/dualdesk-transport/src/hidraw.rs:30:9:
+thread 'silent_peer_times_out_within_the_deadline' (2697016) panicked at crates/dualdesk-transport/src/hidraw.rs:34:9:
+thread 'pty_hangup_behaves_like_hidraw_unplug' (2697014) panicked at crates/dualdesk-transport/src/hidraw.rs:34:9:
+```
+
+### GREEN — transport: handle fd (socketpair/pty), prazos, desconexão
+
+`cargo test --offline -p dualdesk-transport --test fd` → exit 0
+
+```
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+```
+
+### RED — transport: adaptador hidpp::Transport, no_reply, sw_id, queda
+
+`cargo test --offline -p dualdesk-transport --test transport` → exit 101
+
+```
+test disconnect_on_the_change_host_write_is_a_transport_error ... FAILED
+test device_vanishing_mid_session_is_closed_not_success ... FAILED
+test dj_noise_is_dropped_and_counted_and_bounded ... FAILED
+test non_hidpp_report_is_refused_before_any_write ... FAILED
+test recv_never_waits_longer_than_the_cap ... FAILED
+test foreign_sw_id_reply_is_ignored_and_flagged ... FAILED
+test read_disconnect_maps_to_closed ... FAILED
+test no_reply_after_change_host_is_still_only_a_request ... FAILED
+test missing_reply_times_out_at_get_feature_with_one_frame ... FAILED
+test switch_over_socketpair_sends_three_exact_frames_and_sees_departure ... FAILED
+thread 'disconnect_on_the_change_host_write_is_a_transport_error' (2701716) panicked at crates/dualdesk-transport/src/transport.rs:46:9:
+thread 'device_vanishing_mid_session_is_closed_not_success' (2701715) panicked at crates/dualdesk-transport/src/transport.rs:46:9:
+```
+
+### GREEN — transport: adaptador hidpp::Transport, no_reply, sw_id, queda
+
+`cargo test --offline -p dualdesk-transport --test transport` → exit 0
+
+```
+
+```
+
+### RED — transport: partes puras do macOS (IOReturn, classify, caminho iohid)
+
+`cargo test --offline -p dualdesk-transport --test macos_pure` → exit 101
+
+```
+test classify_is_shared_by_linux_and_macos ... FAILED
+test iohid_path_is_absolute_and_stable ... FAILED
+test ioreturn_io_codes_map_to_stable_faults ... FAILED
+test ioreturn_open_codes_map_to_stable_categories ... FAILED
+thread 'classify_is_shared_by_linux_and_macos' (2706014) panicked at crates/dualdesk-transport/src/discovery.rs:192:5:
+thread 'iohid_path_is_absolute_and_stable' (2706015) panicked at crates/dualdesk-transport/src/discovery.rs:198:5:
+thread 'ioreturn_io_codes_map_to_stable_faults' (2706016) panicked at crates/dualdesk-transport/src/error.rs:81:5:
+thread 'ioreturn_open_codes_map_to_stable_categories' (2706017) panicked at crates/dualdesk-transport/src/error.rs:75:5:
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p dualdesk-transport --test macos_pure`
+```
+
+### GREEN — transport: partes puras do macOS (IOReturn, classify, caminho iohid)
+
+`cargo test --offline -p dualdesk-transport --test macos_pure` → exit 0
+
+```
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+### RED — cli: handoff --dry-run/--apply e hid-list
+
+`cargo test --offline -p dualdesk-cli --test handoff_cli` → exit 101
+
+```
+test doctor_reports_transport_present_but_apply_blocked ... FAILED
+test handoff_needs_exactly_one_mode_and_one_plan ... FAILED
+test hid_list_reads_only_the_given_sysfs_tree ... FAILED
+test dry_run_does_not_require_the_receiver_to_exist ... FAILED
+test apply_is_blocked_by_the_physical_gate_with_exit_2 ... FAILED
+test dry_run_prints_device_slot_channel_and_exact_frames_without_opening ... FAILED
+thread 'doctor_reports_transport_present_but_apply_blocked' (2713563) panicked at crates/dualdesk-cli/tests/handoff_cli.rs:251:5:
+thread 'handoff_needs_exactly_one_mode_and_one_plan' (2713566) panicked at crates/dualdesk-cli/tests/handoff_cli.rs:176:9:
+thread 'hid_list_reads_only_the_given_sysfs_tree' (2713567) panicked at crates/dualdesk-cli/tests/handoff_cli.rs:231:5:
+thread 'dry_run_does_not_require_the_receiver_to_exist' (2713564) panicked at crates/dualdesk-cli/tests/handoff_cli.rs:137:5:
+thread 'apply_is_blocked_by_the_physical_gate_with_exit_2' (2713562) panicked at crates/dualdesk-cli/tests/handoff_cli.rs:157:9:
+thread 'dry_run_prints_device_slot_channel_and_exact_frames_without_opening' (2713565) panicked at crates/dualdesk-cli/tests/handoff_cli.rs:79:5:
+```
+
+### GREEN — cli: handoff --dry-run/--apply e hid-list
+
+`cargo test --offline -p dualdesk-cli --test handoff_cli` → exit 0
+
+```
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+```
+
+### RED — isolamento: varredura (mutação hidpp/core)
+
+`cargo test --offline -p dualdesk-transport --test isolation` → exit 101
+
+```
+test hidpp_stays_a_pure_codec ... FAILED
+test only_the_transport_crate_sources_touch_hid_devices ... FAILED
+thread 'hidpp_stays_a_pure_codec' (2723444) panicked at crates/dualdesk-transport/tests/isolation.rs:104:13:
+thread 'only_the_transport_crate_sources_touch_hid_devices' (2723446) panicked at crates/dualdesk-transport/tests/isolation.rs:80:5:
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p dualdesk-transport --test isolation`
+```
+
+### GREEN — isolamento: varredura (mutação revertida)
+
+`cargo test --offline -p dualdesk-transport --test isolation` → exit 101
+
+```
+test only_the_transport_crate_sources_touch_hid_devices ... FAILED
+thread 'only_the_transport_crate_sources_touch_hid_devices' (2723764) panicked at crates/dualdesk-transport/tests/isolation.rs:80:5:
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p dualdesk-transport --test isolation`
+```
+
+### GREEN — isolamento: varredura (mutação revertida)
+
+`cargo test --offline -p dualdesk-transport --test isolation` → exit 0
+
+```
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+```

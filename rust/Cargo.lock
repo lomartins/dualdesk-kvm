@@ -58,6 +58,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "dualdesk-core",
  "dualdesk-hidpp",
+ "dualdesk-transport",
  "serde",
  "serde_json",
  "tempfile",
@@ -80,6 +81,17 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "dualdesk-transport"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "dualdesk-hidpp",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

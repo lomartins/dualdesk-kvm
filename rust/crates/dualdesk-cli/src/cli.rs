@@ -2,6 +2,7 @@
 //! hardware: `apply` sempre bloqueia e as sondas só existem na versão Python.
 
 use crate::handoff;
+use crate::hidplan;
 use dualdesk_core::channels::VideoGate;
 use dualdesk_core::drills;
 use dualdesk_core::events;
@@ -30,6 +31,9 @@ struct Args {
     pos: Vec<String>,
     consent: bool,
     digest: Option<String>,
+    dry_run: bool,
+    apply: bool,
+    sysfs_root: Option<PathBuf>,
 }
 
 fn parse(argv: &[String]) -> Result<Args, Blocked> {
@@ -45,6 +49,9 @@ fn parse(argv: &[String]) -> Result<Args, Blocked> {
             "--video-gate" => a.video_gate = Some(val()?),
             "--consent-read" => a.consent = true,
             "--edid-sha256" | "--display-sha256" => a.digest = Some(val()?),
+            "--dry-run" if !a.dry_run => a.dry_run = true,
+            "--apply" if !a.apply => a.apply = true,
+            "--sysfs-root" => a.sysfs_root = Some(PathBuf::from(val()?)),
             s if s.starts_with('-') => return Err(usage(s)),
             s if a.op.is_none() => a.op = Some(s.to_string()),
             s => a.pos.push(s.to_string()),
@@ -110,7 +117,7 @@ pub fn doctor() -> Value {
         "ddcutil_on_path": on_path("ddcutil"),
         "requirements": GATES,
         "io": "no device or endpoint queried",
-        "hidpp": {"engine": "native 0x1814 codec (no Solaar)", "transport": "none: in-memory fake only"},
+        "hidpp": {"engine": "native 0x1814 codec (no Solaar)", "transport": "dualdesk-transport: Linux hidraw and macOS IOHID (IOKit) adapters; bench-simulated only, never run on hardware", "apply": "blocked: physical gate pending (docs/hid-transport.md)"},
         "video_gate": "precondition: no concurrent video writer must be proven; default fails closed",
     })
 }
@@ -278,6 +285,49 @@ fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
             return Err(Blocked::new(
                 "hardware probes are not available in the Rust preview",
             ));
+        }
+        "handoff" => {
+            let usage = "usage: handoff (--dry-run|--apply) <plan.json>";
+            if a.dry_run == a.apply {
+                return Err(Blocked::new(usage));
+            }
+            if a.apply {
+                // antes de ler o plano: nada é aberto
+                return Err(Blocked::new(hidplan::APPLY_BLOCKED));
+            }
+            let [file] = &a.pos[..] else {
+                return Err(Blocked::new(usage));
+            };
+            let mut f =
+                std::fs::File::open(file).map_err(|_| Blocked::new("cannot open handoff plan"))?;
+            let plan = dualdesk_core::hypr::strict_json(&read_limited(&mut f, 1 << 16)?)
+                .map_err(|_| Blocked::new("invalid handoff plan: not strict JSON"))?;
+            hidplan::dry_run(&plan)?
+        }
+        "hid-list" => {
+            if !a.pos.is_empty() || a.peer.is_some() {
+                return Err(Blocked::new(
+                    "usage: hid-list [--sysfs-root DIR | --consent-read]",
+                ));
+            }
+            let root = match (&a.sysfs_root, a.consent) {
+                (Some(r), _) => r.clone(),
+                (None, true) => PathBuf::from("/sys"),
+                (None, false) => {
+                    return Err(Blocked::new(
+                        "local explicit consent required: hid-list --consent-read reads /sys (never /dev)",
+                    ))
+                }
+            };
+            let nodes = dualdesk_transport::discovery::list(&root, Path::new("/dev"))
+                .map_err(|e| Blocked::new(format!("hid discovery failed: {e:?}")))?;
+            json!({
+                "status": "listed",
+                "sysfs_root": root,
+                "nodes": nodes,
+                "opened": [],
+                "hardware_confirmed": false,
+            })
         }
         "edge-replay" => {
             let [file] = &a.pos[..] else {
