@@ -1,6 +1,6 @@
 # Install DualDesk KVM
 
-[Português (Brasil)](install.pt-BR.md) · [macOS from source](build-macos.md) · [README](../README.md)
+[Português (Brasil)](install.pt-BR.md) · [Mac guide](mac-guide.md) · [macOS from source](build-macos.md) · [README](../README.md)
 
 DualDesk KVM is a **preview**. It plans and simulates desk transitions. `apply` is always blocked (exit 2), no hardware is opened, and nothing here has been tested on a physical desk. Installing it changes nothing on your monitors, keyboard or mouse.
 
@@ -9,7 +9,7 @@ There are two things you can install today:
 | Component | What it is | Status |
 |---|---|---|
 | Python CLI `dualdesk` | The v0.1.0a1 prerelease, simulation only | Installable from the release wheel or a checkout |
-| Rust core `dualdesk` | Same commands in Rust (`rust/`, branch `feature/rust-core`) | Build from source only; no release artifact |
+| Rust core `dualdesk` | Same commands in Rust (`rust/`, on `main`) | Build from source only; no release artifact |
 
 Both install a command named `dualdesk`. Do not put both on your `PATH` at once without checking which one runs (`command -v dualdesk`).
 

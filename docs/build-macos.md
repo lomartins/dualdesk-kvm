@@ -25,7 +25,6 @@ This builds the Rust core (`rust/`, crates `dualdesk-core`, `dualdesk-hidpp`, `d
 ```sh
 git clone https://github.com/lomartins/dualdesk-kvm.git
 cd dualdesk-kvm
-git switch feature/rust-core        # the Rust core is not on main
 cd rust
 cargo build --release
 ```

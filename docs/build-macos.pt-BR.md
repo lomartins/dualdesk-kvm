@@ -25,7 +25,6 @@ Isto compila o núcleo Rust (`rust/`, crates `dualdesk-core`, `dualdesk-hidpp`, 
 ```sh
 git clone https://github.com/lomartins/dualdesk-kvm.git
 cd dualdesk-kvm
-git switch feature/rust-core        # o núcleo Rust não está na main
 cd rust
 cargo build --release
 ```

@@ -1,0 +1,60 @@
+#!/usr/bin/python3 -B
+"""Wayle indicator for DualDesk on Linux.
+
+status: read-only JSON for a Wayle custom module (alt/text/tooltip).
+toggle: moves keyboard, mouse and monitor to the other host through the
+        kvm-switch daemon (the only path that touches hardware today).
+DualDesk's own `apply` stays blocked behind the physical gates.
+"""
+import json
+import subprocess
+import sys
+
+KVM = "kvm-switch"
+
+
+def run(*args, timeout=6):
+    return subprocess.run([KVM, *args], capture_output=True, text=True, timeout=timeout)
+
+
+def read_state():
+    try:
+        r = run("status")
+        return json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def classify(st):
+    """Return (alt, text, tooltip) from a kvm-switch status dict or None."""
+    if not st:
+        return ("unknown", "?", "kvm-switch indisponível. Clique não faz nada.")
+    kb, mouse = st.get("kb_location"), st.get("mouse_where")
+    if kb == mouse == "linux":
+        return ("linux", "PC", "Teclado, mouse e monitor no PC. Clique para enviar ao Mac.")
+    if kb == mouse == "mac":
+        return ("mac", "Mac", "Teclado, mouse e monitor no Mac. Clique para voltar ao PC.")
+    return ("split", "Misto", f"Teclado em {kb}, mouse em {mouse}. Clique leva tudo para o PC.")
+
+
+def target(alt):
+    return "mac" if alt == "linux" else "linux"
+
+
+def main(argv):
+    verb = argv[1] if len(argv) > 1 else "status"
+    st = read_state()
+    alt, text, tip = classify(st)
+    if verb == "status":
+        print(json.dumps({"alt": alt, "text": text, "tooltip": tip}, ensure_ascii=False))
+        return 0
+    if verb == "toggle":
+        if alt == "unknown":
+            return 1
+        return run(target(alt), timeout=30).returncode
+    print("uso: dualdesk-wayle [status|toggle]", file=sys.stderr)
+    return 64
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
