@@ -1,0 +1,22 @@
+[package]
+name = "dualdesk-release"
+description = "Release helper: version check, Homebrew cask generator and ci-gate wait. Used by the GitHub workflows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "dualdesk-release"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 # Guide: install DualDesk KVM on a Mac
 
-[Português (Brasil)](guia-mac.pt-BR.md) · [Install](install.md) · [Build on macOS](build-macos.md)
+[Install](install.md) · [Build on macOS](build-macos.md)
 
 Preview: `dualdesk` plans and simulates. `apply` always exits 2 and nothing opens a device. Installing does not touch monitors, keyboard or mouse. This guide has **not been run on a Mac**; step 5 is for confirming and reporting.
 
@@ -32,7 +32,6 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 command -v dualdesk
 ```
 
-If you also install the Python CLI, check which one runs (`command -v dualdesk`).
 
 ## 4. Verify
 
@@ -50,7 +49,7 @@ dualdesk handoff --dry-run examples/handoff-plan.json   # prints frames only; "o
 cd rust && cargo test
 ```
 
-On Linux 142 tests pass, 0 fail. On the Mac the interesting one is `tests/macos_pure.rs`, which has only run on CI. Send the `test result` line of each binary and any failure.
+On Linux the workspace tests pass (`cargo test --workspace`). On the Mac the interesting one is `tests/macos_pure.rs`, which has only run on CI. Send the `test result` line of each binary and any failure.
 
 ## 6. macOS permissions
 
@@ -74,6 +73,10 @@ Quit Logi Options+ (`pgrep -l -i logioptionsplus` empty) and follow the runbook 
 rm ~/.local/bin/dualdesk
 ```
 
-## Alternative: .dmg
+## Alternative: .dmg or tarball
 
-Build it on the Mac with `scripts/macos/build-dmg.sh --out dist`; see [macos-dmg.md](macos-dmg.md). Homebrew does not exist yet (the tap was not created).
+A release attaches a universal `DualDesk-KVM-<version>-macos-universal.dmg` (run `install.sh` from the volume) and a `dualdesk-<version>-macos-universal.tar.gz` (unpack and copy `dualdesk` onto your `PATH`), both with SHA-256 files. Check the hash before running either; if macOS blocks the binary see step 7. To build the `.dmg` yourself on the Mac: `scripts/macos/build-dmg.sh --out dist`; see [macos-dmg.md](macos-dmg.md). Homebrew does not exist yet (the tap was not created).
+
+## SwiftUI menu bar app
+
+A menu bar app is being developed on the branch `feat/swiftui-menubar`. It is not part of `main`, any release or the `.dmg`, and this guide does not claim it works. It will be documented here after it has been built and run on a Mac.

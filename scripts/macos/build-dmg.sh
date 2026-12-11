@@ -215,15 +215,6 @@ Unsigned build
 
 Source, license and checks: https://github.com/lomartins/dualdesk-kvm (MIT)
 
-----------------------------------------------------------------------------
-DualDesk KVM ${VERSION} para macOS (prévia de linha de comando)
-
-Binário universal (Apple Silicon + Intel) da CLI \`dualdesk\`. Planeja e
-simula; não troca hardware (\`dualdesk apply\` sempre sai com 2).
-$(app_readme_pt)
-Instalação sem sudo: /Volumes/"${VOLNAME}"/install.sh
-Build não assinada: o Gatekeeper pode bloquear; o install.sh confere o
-SHA-256 e tira a quarentena só do arquivo instalado.
 EOF
 }
 
@@ -317,15 +308,6 @@ app_readme_en() {
 EOT
   else
     printf '  This image has no graphical app.\n'
-  fi
-}
-
-app_readme_pt() {
-  if [ "$WITH_APP" = 1 ]; then
-    printf '%s\n' "DualDesk.app (macOS 13+) fica na barra de menus: mostra o modo simulado," \
-      "os planos, a borda e as permissões. Também não controla hardware."
-  else
-    printf '%s\n' "Esta imagem não tem app gráfico."
   fi
 }
 
