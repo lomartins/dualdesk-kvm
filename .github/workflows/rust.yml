@@ -1,0 +1,154 @@
+name: rust-core
+# Núcleo Rust (rust/). Sem hardware, sem rede ao vivo, sem segredos.
+# Toolchain pinado: 1.94.1 (verificado localmente e na CI); MSRV 1.89.0 vem de
+# workspace.package.rust-version em rust/Cargo.toml e tem job próprio.
+# Actions pinadas por SHA de commit resolvido pela API oficial do GitHub:
+#   actions/checkout        v7.0.1 -> 3d3c42e5aac5ba805825da76410c181273ba90b1
+#   actions/cache           v6.1.0 -> 55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+#   actions/upload-artifact v7.0.2 -> cf430e030ddbb5b0abf93d22962f4752f3646cd9
+on:
+  # Called by ci.yml (job `rust`, behind the required `ci-gate` check). The
+  # push/pull_request triggers moved there so every PR runs it exactly once.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No workflow-level concurrency here: the caller (ci.yml) owns it. A second
+# group in this file would cancel main-branch runs that ci.yml keeps alive.
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.94.1"
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+          - name: macos-aarch64
+            os: macos-latest
+          # Intel: runner gratuito em repo público; a imagem macos-13 foi aposentada.
+          - name: macos-x86_64
+            os: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain ${{ env.RUST_TOOLCHAIN }} (rustup do runner, sem action de terceiros)
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+          rustup default "$RUST_TOOLCHAIN"
+          rustc -Vv
+          cargo -V
+
+      - name: Cache cargo (registry + target)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-${{ matrix.name }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ matrix.name }}-${{ env.RUST_TOOLCHAIN }}-
+
+      - name: Cargo.lock está versionado e atual
+        run: |
+          test -f Cargo.lock
+          git ls-files --error-unmatch Cargo.lock
+          cargo metadata --locked --format-version 1 > /dev/null
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: cargo test --workspace --locked
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked 2>&1 | tee "$RUNNER_TEMP/test.log"
+          {
+            echo "### Testes em ${{ matrix.name }} ($(rustc -V))"
+            echo '```'
+            grep -E '^test result:|^     Running|^   Doc-tests|^skip:' "$RUNNER_TEMP/test.log" || true
+            echo '```'
+            echo "Testes ok: $(grep -cE '^test .* \.\.\. ok$' "$RUNNER_TEMP/test.log")"
+            echo "Testes ignorados: $(grep -cE '^test .* \.\.\. ignored' "$RUNNER_TEMP/test.log")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: cargo build --release
+        run: cargo build --release --locked -p dualdesk-cli
+
+      - name: Fumaça do binário (sem hardware)
+        run: |
+          ./target/release/dualdesk doctor
+          ./target/release/dualdesk plan all-mac
+          ./target/release/dualdesk --state-dir "$RUNNER_TEMP/smoke" simulate split
+          ./target/release/dualdesk --state-dir "$RUNNER_TEMP/smoke" status
+          # apply deve continuar bloqueado (saída diferente de zero)
+          if ./target/release/dualdesk --state-dir "$RUNNER_TEMP/smoke" apply all-linux; then
+            echo "apply nao pode ter sucesso"; exit 1
+          fi
+
+      - name: Binário e SHA-256
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp target/release/dualdesk "$RUNNER_TEMP/out/dualdesk"
+          (cd "$RUNNER_TEMP/out" && { shasum -a 256 dualdesk || sha256sum dualdesk; } | tee dualdesk.sha256)
+          file "$RUNNER_TEMP/out/dualdesk" || true
+
+      - name: Upload do binário
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dualdesk-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/out/dualdesk
+            ${{ runner.temp }}/out/dualdesk.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  msrv:
+    name: msrv-1.89.0 (check + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain 1.89.0
+        run: |
+          rustup toolchain install 1.89.0 --profile minimal
+          rustup default 1.89.0
+          rustc -Vv
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-msrv-1.89.0-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-msrv-1.89.0-
+      - run: cargo test --workspace --locked

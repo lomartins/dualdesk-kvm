@@ -2,7 +2,7 @@
 
 <img src="assets/brand/png/icon-128.png" alt="DualDesk KVM icon" width="96" align="right">
 
-[Português (Brasil)](docs/pt-BR.md) · [v0.1.0a1 prerelease](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [CLI checks](https://github.com/lomartins/dualdesk-kvm/actions/workflows/test.yml) · [MIT](LICENSE)
+[Português (Brasil)](docs/pt-BR.md) · [v0.1.0a1 prerelease](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [CLI checks](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) · [MIT](LICENSE)
 
 **Rehearse how two external monitors and shared peripherals move between Linux and macOS.** This Python CLI plans and simulates the transitions. It does not switch hardware, target the built-in display, install a background service, or support a Windows agent.
 
@@ -39,6 +39,6 @@ python3 tools/replay.py        # two synthetic arrivals, temporary ledger
 
 ## Evidence and limits
 
-The local Linux checks cover 29 unit tests, installation and replay. [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/test.yml) checks the offline CLI on Ubuntu and macOS runners, not a physical desk. The read-only observers use synthetic fixtures in tests. Physical switching is unavailable; hardware compatibility and latency are unverified.
+The local Linux checks cover the unit tests, installation and replay. [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) checks the offline CLI on Ubuntu and macOS runners, not a physical desk. The read-only observers use synthetic fixtures in tests. Physical switching is unavailable; hardware compatibility and latency are unverified.
 
 [Operator guide and recovery](docs/operations.md) · [Reproduce the checks](STATUS.md) · [Origins and third-party notices](ORIGINS.md)

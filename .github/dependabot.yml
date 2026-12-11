@@ -1,0 +1,47 @@
+version: 2
+
+# Weekly, grouped, at most a few PRs at a time. Every update still has to pass
+# the required ci-gate check before it can merge.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  # Hash-locked CI tool requirements (.github/requirements/*.txt) and the
+  # project's own pyproject.toml (build requirements only; no runtime deps).
+  - package-ecosystem: pip
+    directories:
+      - /
+      - /.github/requirements
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    groups:
+      python-tools:
+        patterns: ['*']
+    commit-message:
+      prefix: deps
