@@ -338,7 +338,10 @@ jobs:
           echo "$expected" | sed 's/^ *//' | sort > "$RUNNER_TEMP/expected.txt"
           find . -maxdepth 1 -type f -printf '%f\n' | sort > "$RUNNER_TEMP/actual.txt"
           diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"
-          find . -maxdepth 1 -type f ! -name '*.sha256' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+          # Write outside the directory first: a `> SHA256SUMS` redirect creates
+          # the file while find is still listing, and it would hash itself.
+          find . -maxdepth 1 -type f ! -name '*.sha256' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS
           sha256sum -c SHA256SUMS
           cat SHA256SUMS
       - name: Release notes
