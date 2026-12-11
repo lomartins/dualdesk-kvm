@@ -11,14 +11,17 @@ use std::time::{Duration, Instant};
 
 const MAX_OUTPUT: u64 = 64 * 1024;
 
+pub type DdcRunner = Box<dyn FnMut(&[String]) -> Result<String, Blocked>>;
+pub type Inventory = Box<dyn FnMut() -> Result<Vec<PanelRow>, Blocked>>;
+
 /// Everything a probe touches, injectable so tests never reach hardware.
 pub struct Hooks {
     /// DRM sysfs root searched for the connector (`/sys/class/drm`).
     pub drm_root: PathBuf,
     /// Runs the targeted `ddcutil getvcp` and returns its stdout.
-    pub ddc: Box<dyn FnMut(&[String]) -> Result<String, Blocked>>,
+    pub ddc: DdcRunner,
     /// Lists the online displays (CoreGraphics on macOS).
-    pub inventory: Box<dyn FnMut() -> Result<Vec<PanelRow>, Blocked>>,
+    pub inventory: Inventory,
 }
 
 impl Hooks {
