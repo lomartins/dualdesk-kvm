@@ -1,0 +1,23 @@
+[package]
+name = "dualdesk-cli"
+description = "CLI dualdesk em Rust: plan, simulate, status, doctor, apply bloqueado"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "dualdesk"
+path = "src/main.rs"
+
+[dependencies]
+dualdesk-core = { path = "../dualdesk-core" }
+dualdesk-hidpp = { path = "../dualdesk-hidpp" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

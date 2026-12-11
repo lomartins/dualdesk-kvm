@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/dualdesk-core", "crates/dualdesk-hidpp", "crates/dualdesk-cli"]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2021"
+license = "MIT"
+rust-version = "1.89"
+repository = "https://github.com/lomartins/dualdesk-kvm"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustix = { version = "1", features = ["process", "fs", "time"] }
+sha2 = "0.10"
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
