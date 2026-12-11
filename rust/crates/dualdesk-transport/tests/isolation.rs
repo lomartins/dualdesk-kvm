@@ -79,6 +79,11 @@ fn only_the_transport_crate_sources_touch_hid_devices() {
     let outside: Vec<_> = all
         .iter()
         .filter(|(f, _)| !f.starts_with("dualdesk-transport/src/"))
+        // dualdesk-ffi/src/abi.rs declares the C ABI *exports* of the menu
+        // bar app (#[no_mangle] pub unsafe extern "C" fn dd_*), not imports;
+        // its own tests/isolation.rs forbids device access. Only this file
+        // and only this token are exempt.
+        .filter(|(f, t)| !(f == "dualdesk-ffi/src/abi.rs" && t == "extern \"C\""))
         .collect();
     assert!(
         outside.is_empty(),

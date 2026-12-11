@@ -83,6 +83,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dualdesk-ffi"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "dualdesk-cli",
+ "dualdesk-core",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "dualdesk-hidpp"
 version = "0.1.0-alpha.1"
 dependencies = [
