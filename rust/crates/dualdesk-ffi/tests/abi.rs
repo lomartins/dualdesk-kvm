@@ -223,3 +223,54 @@ fn swift_copy_of_header_is_identical() {
         swift.display()
     );
 }
+
+/// The Swift tests decode fixtures in macos/Tests/DualDeskKitTests/Fixtures.swift;
+/// prove every one of them is exactly what this library returns.
+#[test]
+fn swift_fixtures_match_ffi_output() {
+    let src = std::fs::read_to_string(
+        manifest().join("../../../macos/Tests/DualDeskKitTests/Fixtures.swift"),
+    )
+    .unwrap();
+    let fixtures: Vec<(&str, Value)> = src
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("static let "))
+        .filter_map(|l| l.split_once(" = #\""))
+        .map(|(name, rest)| {
+            let body = rest.strip_suffix("\"#").expect("one-line raw string");
+            (name, serde_json::from_str(body).expect(name))
+        })
+        .collect();
+    assert_eq!(fixtures.len(), 10, "update this test when adding fixtures");
+
+    let simulated = |m: Mode| {
+        let (_tmp, dir) = state();
+        Ledger::open(&dir).unwrap().simulate(m).unwrap();
+        status_of(&dir)
+    };
+    let drilled = |fault: &str| {
+        let (_tmp, dir) = state();
+        dualdesk_core::drills::rehearse(&mut Ledger::open(&dir).unwrap(), fault).unwrap();
+        status_of(&dir)
+    };
+    for (name, want) in fixtures {
+        let got = match name {
+            "planSplit" => plan_of("split"),
+            "planAllMac" => plan_of("all-mac"),
+            "planAllLinux" => plan_of("all-linux"),
+            "blockedUnknownProfile" => plan_of("bogus"),
+            "busy" => {
+                let (_tmp, dir) = state();
+                let _held = Ledger::open(&dir).unwrap();
+                status_of(&dir)
+            }
+            "statusEmpty" => status_of(&state().1),
+            "statusAllMac" => simulated(Mode::AllMac),
+            "statusSplit" => simulated(Mode::Split),
+            "statusRolledBack" => drilled("lost-ack"),
+            "statusRecovery" => drilled("hotplug"),
+            other => panic!("unknown Swift fixture {other}"),
+        };
+        assert_eq!(got, want, "Swift fixture {name} drifted from dualdesk-ffi");
+    }
+}
