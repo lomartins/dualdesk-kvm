@@ -4,7 +4,7 @@
 
 Isto compila o núcleo Rust (`rust/`, crates `dualdesk-core`, `dualdesk-hidpp`, `dualdesk-cli`) no binário `dualdesk`. É uma prévia: `apply` fica sempre bloqueado e nenhum hardware é aberto.
 
-**Não executado no macOS.** Os comandos abaixo foram escritos no Linux. Só os passos do cargo rodaram lá (veja [Instalar](install.pt-BR.md)); tudo marcado como "não executado no macOS" está sem confirmação num Mac. Os crates usam `rustix` (process, fs, time), que suporta macOS, mas a autora nunca observou um build no macOS. O GitHub Actions testa a CLI Python em runners macOS, não o núcleo Rust.
+**Não executado no macOS.** Os comandos abaixo foram escritos no Linux. Só os passos do cargo rodaram lá (veja [Instalar](install.pt-BR.md)); tudo marcado como "não executado no macOS" está sem confirmação num Mac. Os crates usam `rustix` (process, fs, time), que suporta macOS, mas a autora nunca observou um build no macOS. O GitHub Actions (`rust.yml`, chamado pelo `ci.yml`) compila e testa o workspace Rust em runners macOS arm64 e Intel, e o `release-macos.yml` gera o `.dmg` universal; ninguém rodou ainda num Mac de verdade.
 
 ## Pré-requisitos
 
@@ -44,7 +44,7 @@ cd rust
 cargo test
 ```
 
-No Linux todos os binários de teste passaram. Não executado no macOS.
+No Linux todos os binários de teste passaram. No macOS só os runners da CI rodaram.
 
 ## Binário universal (arm64 + x86_64)
 
@@ -65,28 +65,10 @@ Saída: `rust/target/universal/dualdesk`. Os binários por alvo ficam em `rust/t
 
 ## Gerar um .dmg no macOS (alternativa)
 
-Use se nenhum `.dmg` for publicado ou se o CI no Linux não conseguir gerar um. O `.dmg` depende de ferramentas do macOS, então gere num Mac.
-
-O ponto de entrada previsto é `scripts/macos/build-dmg.sh`. Ele está sendo escrito à parte e **pode não existir no seu checkout ainda**; confira com `ls scripts/macos/build-dmg.sh` antes de depender dele:
+Use se nenhum `.dmg` for publicado. O `.dmg` depende de ferramentas do macOS (`lipo`, `hdiutil`), então gere num Mac. O script compila o binário universal sozinho:
 
 ```sh
-scripts/macos/build-dmg.sh
+scripts/macos/build-dmg.sh --out dist
 ```
 
-Sem o script, um `.dmg` manual mínimo com o binário da CLI:
-
-```sh
-mkdir -p dist/dmg-root
-cp rust/target/universal/dualdesk dist/dmg-root/
-hdiutil create -volname "DualDesk" -srcfolder dist/dmg-root \
-  -ov -format UDZO dist/DualDesk.dmg
-shasum -a 256 dist/DualDesk.dmg
-```
-
-Com a ferramenta `create-dmg` (`brew install create-dmg`), para um layout de arrastar para Applications quando existir um `.app`:
-
-```sh
-create-dmg --volname "DualDesk" dist/DualDesk.dmg dist/DualDesk.app
-```
-
-Não executado no macOS. O resultado fica sem assinatura e vai acionar o Gatekeeper; veja [Gatekeeper](install.pt-BR.md#gatekeeper-e-notarização). Hoje não há `.app` neste repositório.
+Ele grava `dist/DualDesk-KVM-<versão>-macos-universal.dmg` e `dist/DualDesk-KVM-<versão>-macos-universal.dmg.sha256`, com assinatura ad-hoc e sem notarização. Conteúdo do volume, opções (`--codesign`, `--notarize`, `--version`) e a rota experimental pelo Linux estão em [docs/macos-dmg.md](macos-dmg.md#português-brasil). O resultado aciona o Gatekeeper; veja [Gatekeeper](install.pt-BR.md#gatekeeper-e-notarização).

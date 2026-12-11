@@ -50,7 +50,7 @@ cargo test
 
 O binário fica em `rust/target/release/dualdesk`. Copie para o `PATH` se quiser, por exemplo `install -m 0755 target/release/dualdesk ~/.local/bin/`.
 
-Verificado no Linux (cargo 1.94.1, `--offline` com cache aquecido): o build release terminou, `apply split` saiu com 2 e `"status":"blocked"`, e o `cargo test` passou em todos os binários de teste (21 linhas "ok"). O teste de paridade também roda a CLI Python e pula sozinho sem `python3`.
+Verificado no Linux (cargo 1.94.1, `--offline` com cache aquecido): o build release terminou, `apply split` saiu com 2 e `"status":"blocked"`, e o `cargo test` passou em todos os binários de teste. O teste de paridade também roda a CLI Python e pula sozinho sem `python3`.
 
 ## macOS
 
@@ -59,31 +59,32 @@ Verificado no Linux (cargo 1.94.1, `--offline` com cache aquecido): o build rele
 
 ### Instalação via Homebrew (disponível quando a tap existir)
 
-> **Condicional.** Esta seção descreve um plano. Só passa a valer quando a tap `lomartins/dualdesk` e a fórmula/cask forem publicadas. Hoje elas não constam como existentes e os comandos não foram executados.
+> **Condicional.** A cask `dualdesk` é gerada pelo `scripts/release/make-cask.py` e anexada a cada release em rascunho como `dualdesk.rb`, mas o repositório da tap `lomartins/homebrew-dualdesk` ainda não existe e nenhum release com `.dmg` foi publicado. Não há fórmula de linha de comando; a cask instala o binário `dualdesk` a partir do `.dmg`.
 
 ```sh
-brew tap lomartins/dualdesk
-brew install --cask dualdesk    # app, quando a cask existir
-brew install dualdesk           # fórmula de linha de comando, quando existir
+brew tap lomartins/dualdesk          # repositório lomartins/homebrew-dualdesk
+brew install --cask dualdesk
 ```
 
 ### Instalação via .dmg (disponível quando o .dmg existir)
 
-> **Condicional.** Só vale quando houver um `.dmg` anexado a um release. Hoje não existe.
+> **Condicional.** Só vale quando houver um `.dmg` anexado a um release publicado. Hoje não existe.
 
-1. Baixe o `.dmg` na página do release.
-2. Abra e arraste o app para `/Applications`.
-3. Se o macOS recusar abrir, veja Gatekeeper abaixo.
+1. Baixe o `DualDesk-KVM-<versão>-macos-universal.dmg` e o `.sha256` na página do release.
+2. Abra e rode o `install.sh` do volume: ele confere o SHA-256 e copia o `dualdesk` para `/usr/local/bin` ou `~/.local/bin`, sem sudo. O `DualDesk.app` da imagem é só um diálogo que oferece a mesma instalação.
+3. Se o macOS recusar rodar, veja Gatekeeper abaixo.
 
-Se nenhum `.dmg` for publicado, gere o seu num Mac: [Gerar um .dmg no macOS](build-macos.pt-BR.md#gerar-um-dmg-no-macos-alternativa).
+O conteúdo da imagem, as opções do `install.sh` e como gerar a sua estão em [docs/macos-dmg.md](macos-dmg.md#português-brasil).
 
 ### Gatekeeper e notarização
 
 Um app sem assinatura Developer ID e sem notarização fica em quarentena no Gatekeeper ao ser baixado. Se o `.dmg` sair sem assinatura, será preciso:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/DualDesk.app
+xattr -d com.apple.quarantine ~/.local/bin/dualdesk
 ```
+
+(o `install.sh` já faz isso na cópia que instala, depois de conferir o SHA-256.)
 
 ou abrir Ajustes do Sistema, Privacidade e Segurança, e usar "Abrir Mesmo Assim" após o primeiro bloqueio. Faça isso só com arquivo de origem e checksum que você confia.
 
@@ -95,10 +96,8 @@ Um build futuro para macOS que observe entrada ou fale com dispositivos Bluetoot
 
 ## Checklist para atualizar quando o empacotamento sair
 
-- [ ] Tap `lomartins/dualdesk` existe e `brew tap` funciona
+- [ ] Repositório da tap `lomartins/homebrew-dualdesk` existe e `brew tap lomartins/dualdesk` funciona
 - [ ] `brew install --cask dualdesk` testado num Mac; remover os avisos de "condicional"
-- [ ] `brew install dualdesk` testado num Mac
-- [ ] `.dmg` anexado a um release, com checksum
+- [ ] `.dmg` anexado a um release publicado, com checksum
 - [ ] Decisão de assinatura/notarização registrada; corrigir o texto do Gatekeeper
-- [ ] `scripts/macos/build-dmg.sh` existe; conferir se a seção de alternativa bate com ele
 - [ ] Seção de permissões conferida num build real para macOS
