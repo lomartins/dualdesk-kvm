@@ -81,6 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup component add llvm-tools
           swift --version
           xcodebuild -version
       - name: cargo test dualdesk-ffi
@@ -101,7 +102,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" | grep -qx dev.luisamartins.dualdesk
           lipo -archs "$app/Contents/MacOS/DualDesk"
           for a in arm64 x86_64; do vtool -arch "$a" -show-build "$app/Contents/MacOS/DualDesk" | grep -E 'minos|sdk'; done
-          nm -gUj -arch arm64 rust/target/universal-apple-darwin/release/libdualdesk_ffi.a | grep '^_dd_' | sort -u
+          "$(find "$(rustc --print sysroot)" -type f -name llvm-nm | head -1)" --defined-only --extern-only --just-symbol-name rust/target/aarch64-apple-darwin/release/libdualdesk_ffi.a | grep '^_dd_' | sort -u
           ! otool -L "$app/Contents/MacOS/DualDesk" | grep -i 'libdualdesk'
 
   macos-dmg:
@@ -151,6 +152,7 @@ jobs:
           uname -m
           xcode-select -p
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup component add llvm-tools
           rustc -V
           cargo -V
 

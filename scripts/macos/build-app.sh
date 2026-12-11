@@ -117,19 +117,25 @@ build_rust_lib() {
 }
 
 check_rust_lib() {
-  local lib="$UNIVERSAL_DIR/$LIB_NAME" a got
+  local lib="$UNIVERSAL_DIR/$LIB_NAME" target_dir="${CARGO_TARGET_DIR:-$RUST_DIR/target}"
+  local a t thin got nm_bin
   [ -f "$lib" ] || die "static library not found: $lib"
   log "architectures: $(lipo -archs "$lib")"
+  # Apple's nm reads an older LLVM than rustc emits and fails on the objects
+  # in the archive ("Unknown attribute kind"). Prefer the llvm-nm that ships
+  # with rustup's llvm-tools component, and inspect the thin per-arch libs.
+  nm_bin=$(find "$(rustc --print sysroot)" -type f -name llvm-nm 2>/dev/null | head -1 || true)
+  [ -n "$nm_bin" ] || die "llvm-nm not found; run: rustup component add llvm-tools"
   for a in arm64 x86_64; do
     lipo "$lib" -verify_arch "$a" || die "$a slice missing in $lib"
-    # grep exits 1 on no match; keep set -e/pipefail from killing the script
-    # silently so the die message below can show what nm actually printed.
-    got=$( { nm -gUj -arch "$a" "$lib" 2>&1 || true; } | { grep '^_dd_' || true; } | sort -u | tr '\n' ' ')
+    case "$a" in arm64) t=aarch64-apple-darwin ;; *) t=x86_64-apple-darwin ;; esac
+    thin="$target_dir/$t/release/$LIB_NAME"
+    [ -f "$thin" ] || die "thin library not found: $thin"
+    got=$( { "$nm_bin" --defined-only --extern-only --just-symbol-name "$thin" 2>/dev/null || true; } | { grep '^_dd_' || true; } | sort -u | tr '\n' ' ')
     if [ "$got" != "_dd_free_string _dd_plan_json _dd_status_json " ]; then
-      nm -gUj -arch "$a" "$lib" 2>&1 | head -20 >&2 || true
       die "$a: unexpected C ABI symbols: '$got'"
     fi
-    if { nm -uj -arch "$a" "$lib" 2>/dev/null || true; } | grep -q '^_IOHID'; then
+    if { "$nm_bin" --undefined-only --just-symbol-name "$thin" 2>/dev/null || true; } | grep -q '^_IOHID'; then
       die "$a: libdualdesk_ffi.a references IOHID symbols; it must not reach hardware"
     fi
   done
