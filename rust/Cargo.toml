@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/dualdesk-core", "crates/dualdesk-hidpp", "crates/dualdesk-cli", "crates/dualdesk-transport"]
+members = ["crates/dualdesk-core", "crates/dualdesk-hidpp", "crates/dualdesk-cli", "crates/dualdesk-transport", "crates/dualdesk-release"]
 
 [workspace.package]
 version = "0.1.0-alpha.1"

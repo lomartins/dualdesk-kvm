@@ -90,6 +90,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dualdesk-release"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "dualdesk-transport"
 version = "0.1.0-alpha.1"
 dependencies = [
