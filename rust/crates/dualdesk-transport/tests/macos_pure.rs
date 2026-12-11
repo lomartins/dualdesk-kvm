@@ -1,6 +1,6 @@
-//! Partes puras do adaptador macOS (IOHIDManager), testáveis em qualquer SO:
-//! mapeamento de IOReturn e identificação do nó. O FFI em si (src/macos.rs) só
-//! compila em macOS e NÃO é exercitado por estes testes.
+//! Pure parts of the macOS adapter (IOHIDManager), testable on any OS:
+//! IOReturn mapping and node identification. The FFI itself (src/macos.rs) only
+//! compiles on macOS and is NOT exercised by these tests.
 
 use dualdesk_transport::discovery::{classify, iohid_path, HidId, ReceiverKind, Role};
 use dualdesk_transport::error::{io_ioreturn, open_ioreturn, IoFault, OpenError};

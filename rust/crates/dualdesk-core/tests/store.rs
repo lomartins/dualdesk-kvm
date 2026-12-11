@@ -28,7 +28,7 @@ fn lock_crash_fence_and_verified_persistence() {
             a.status()["desk"],
             json!({"left": "linux", "right": "mac", "keyboard": "linux", "mouse": "linux"})
         );
-        a.begin().unwrap(); // interrupção antes de uma observação final verificada
+        a.begin().unwrap(); // interrupted before a verified final observation
     }
     {
         let mut a = Ledger::open(&path).unwrap();
@@ -62,7 +62,7 @@ fn corrupt_or_incoherent_ledger_refused() {
         ("version", json!(2)),
         ("rev", json!(-1)),
         ("status", json!("maybe")),
-        ("mode", json!("all-mac")), // verified + modo que não bate com o mundo
+        ("mode", json!("all-mac")), // verified + a mode that does not match the world
         ("seen", json!([])),
     ] {
         let mut b = good.clone();

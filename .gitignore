@@ -1,10 +1,5 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
 build/
 dist/
-.venv*/
-.ruff_cache/
 .DS_Store
 local/
 preview.json

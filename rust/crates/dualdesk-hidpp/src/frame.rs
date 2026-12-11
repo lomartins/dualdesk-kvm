@@ -1,4 +1,4 @@
-//! Quadros HID++ curto (0x10, 7 bytes) e longo (0x11, 20 bytes). Puro, sem I/O.
+//! HID++ short (0x10, 7 bytes) and long (0x11, 20 bytes) frames. Pure, no I/O.
 
 use serde::Serialize;
 
@@ -16,9 +16,9 @@ pub enum ReportKind {
     Long,
 }
 
-/// Um quadro decodificado. `sub_id` é o byte 2 (índice de feature em HID++ 2.0,
-/// ou 0x80/0x81/0x8F/0x41 em HID++ 1.0); `address` é o byte 3
-/// (`function << 4 | swid` em 2.0, registrador em 1.0).
+/// A decoded frame. `sub_id` is byte 2 (feature index in HID++ 2.0,
+/// or 0x80/0x81/0x8F/0x41 in HID++ 1.0); `address` is byte 3
+/// (`function << 4 | swid` in 2.0, register in 1.0).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Frame {
     pub kind: ReportKind,
@@ -119,7 +119,7 @@ impl Frame {
         })
     }
 
-    /// Requisição HID++ 2.0: `function` 0..=15, `swid` 1..=15 (0 é reservado a eventos).
+    /// HID++ 2.0 request: `function` 0..=15, `swid` 1..=15 (0 is reserved for events).
     pub fn request(
         kind: ReportKind,
         device: u8,

@@ -1,0 +1,26 @@
+[package]
+name = "dualdesk-ffi"
+description = "Tiny C ABI over dualdesk-core for the macOS menu bar app: status and plan as JSON, no hardware access"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "dualdesk_ffi"
+# staticlib: linked into DualDesk.app by SwiftPM; rlib: integration tests.
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# Only the hardware-free core. dualdesk-cli (and with it the HID transport)
+# is a dev-dependency used to prove output parity, never linked into the app.
+dualdesk-core = { path = "../dualdesk-core" }
+serde_json.workspace = true
+
+[dev-dependencies]
+dualdesk-cli = { path = "../dualdesk-cli" }
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

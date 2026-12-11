@@ -1,0 +1,26 @@
+name: release-tool
+description: Build the dualdesk-release helper (version check, cask, ci-gate wait) and expose its path.
+
+inputs:
+  toolchain:
+    description: Rust toolchain to install (pinned by the calling workflow).
+    required: true
+
+outputs:
+  bin:
+    description: Absolute path of the dualdesk-release binary.
+    value: ${{ steps.build.outputs.bin }}
+
+runs:
+  using: composite
+  steps:
+    - id: build
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        set -euo pipefail
+        rustup toolchain install "$TOOLCHAIN" --profile minimal
+        rustup default "$TOOLCHAIN"
+        cargo build --locked --manifest-path "$GITHUB_WORKSPACE/rust/Cargo.toml" -p dualdesk-release
+        echo "bin=$GITHUB_WORKSPACE/rust/target/debug/dualdesk-release" >> "$GITHUB_OUTPUT"

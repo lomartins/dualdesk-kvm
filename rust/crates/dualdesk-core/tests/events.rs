@@ -1,4 +1,4 @@
-//! Port 1:1 de tests/test_events.py, mais o gate de vídeo pedido para o Rust.
+//! 1:1 port of the former tests/test_events.py, plus the video gate requested for the Rust code.
 
 use dualdesk_core::channels::{ChannelMap, VideoGate};
 use dualdesk_core::events::{arm, consume, Clock};
@@ -89,7 +89,7 @@ fn split_both_directions_never_calls_video() {
         assert_eq!(r["action"], "mouse-follow");
         assert_eq!(f.l.data.world["mouse"], host);
         assert_eq!(f.l.status()["mode"], "split");
-        // sem caminho de vídeo: o mundo dos painéis segue o de split
+        // no video path: the panels' world follows split
         let w = &f.l.data.world;
         assert_eq!(w["left.input"], json!(101));
         assert_eq!(w["right.input"], json!(111));
@@ -158,7 +158,7 @@ fn unknown_mismatched_unmapped_or_disabled_refused() {
     assert!(arm(&mut f.l, &off, "mac", "boot", &clock(100.0, 10.0, "x")).is_err());
 }
 
-// ---- Extra (Rust): gate "sem escritor de vídeo concorrente" -----------------
+// ---- Extra (Rust): "no concurrent video writer" gate -----------------
 
 #[test]
 fn arrival_without_proven_video_gate_fails_closed_and_keeps_ledger() {
@@ -175,7 +175,7 @@ fn arrival_without_proven_video_gate_fails_closed_and_keeps_ledger() {
         );
         assert!(r.is_err(), "{gate:?}");
         assert_eq!(f.l.data, before, "nothing consumed or written");
-        // a mesma janela ainda serve quando o gate for provado
+        // the same window still works once the gate is proven
         assert_eq!(f.send(&e).unwrap()["action"], "mouse-follow");
     }
 }

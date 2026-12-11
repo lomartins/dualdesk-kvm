@@ -6,19 +6,19 @@ use dualdesk_hidpp::transport::{Transport, TransportError};
 use serde::Serialize;
 use std::time::{Duration, Instant};
 
-/// Teto de espera por chamada de `recv`, mesmo que o chamador peça mais.
+/// Ceiling on the wait per `recv` call, even if the caller asks for more.
 pub const MAX_WAIT_MS: u32 = 2000;
-/// Relatórios não HID++ tolerados por chamada antes de desistir.
+/// Non-HID++ reports tolerated per call before giving up.
 pub const MAX_DROPPED_PER_RECV: usize = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Stats {
     pub sent: usize,
     pub received: usize,
-    /// Relatórios não HID++ (ex.: DJ 0x20/0x21) descartados.
+    /// Non-HID++ reports (e.g. DJ 0x20/0x21) discarded.
     pub dropped_non_hidpp: usize,
-    /// Respostas ao mesmo dispositivo/feature/função com outro sw_id:
-    /// sinal de outro cliente HID++ (Solaar) ativo no mesmo nó.
+    /// Replies to the same device/feature/function with another sw_id:
+    /// sign of another HID++ client (Solaar) active on the same node.
     pub foreign_replies: usize,
 }
 
@@ -43,7 +43,7 @@ impl<H: RawReport> ReportTransport<H> {
         self.handle
     }
 
-    /// Mesma feature e função da última requisição, mas outro sw_id não nulo.
+    /// Same feature and function as the last request, but another non-zero sw_id.
     fn is_foreign(&self, f: &Frame) -> bool {
         let Some((device, sub_id, address)) = self.last else {
             return false;
@@ -58,7 +58,7 @@ impl<H: RawReport> ReportTransport<H> {
 }
 
 impl<H: RawReport> Transport for ReportTransport<H> {
-    /// Só quadros HID++ curtos/longos bem formados chegam ao handle.
+    /// Only well-formed short/long HID++ frames reach the handle.
     fn send(&mut self, report: &[u8]) -> Result<(), TransportError> {
         let frame = Frame::decode(report).map_err(|e| {
             TransportError::Io(format!("refused: not an HID++ short/long report ({e:?})"))
@@ -69,8 +69,8 @@ impl<H: RawReport> Transport for ReportTransport<H> {
         Ok(())
     }
 
-    /// Espera no máximo `min(timeout_ms, MAX_WAIT_MS)`; descarta relatórios
-    /// não HID++ (no máximo `MAX_DROPPED_PER_RECV` por chamada).
+    /// Waits at most `min(timeout_ms, MAX_WAIT_MS)`; discards non-HID++ reports
+    /// (at most `MAX_DROPPED_PER_RECV` per call).
     fn recv(&mut self, timeout_ms: u32) -> Result<Option<Vec<u8>>, TransportError> {
         let wait = Duration::from_millis(u64::from(timeout_ms.min(MAX_WAIT_MS)));
         let deadline = Instant::now() + wait;

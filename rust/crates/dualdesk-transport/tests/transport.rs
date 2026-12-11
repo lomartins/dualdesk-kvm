@@ -1,8 +1,8 @@
-//! `ReportTransport` (adaptador hidpp::Transport) contra dois dublês:
-//! 1. um RawReport roteirizado em memória (falhas exatas de escrita/leitura);
-//! 2. um socketpair SEQPACKET cujo outro lado é uma thread com o receptor
-//!    falso do dualdesk-hidpp: exercita o caminho real poll/read/write do
-//!    handle de /dev/hidraw sem nenhum dispositivo.
+//! `ReportTransport` (the hidpp::Transport adapter) against two doubles:
+//! 1. a scripted in-memory RawReport (exact write/read failures);
+//! 2. a SEQPACKET socketpair whose other side is a thread running the fake
+//!    dualdesk-hidpp receiver: exercises the real poll/read/write path of the
+//!    /dev/hidraw handle without any device.
 #![cfg(target_os = "linux")]
 
 use dualdesk_hidpp::changehost::{Channel, Link};
@@ -35,7 +35,7 @@ fn mouse() -> FakeDevice {
     FakeDevice::new(0xB042, &FEATURES, 3, 0)
 }
 
-// ---- dublê roteirizado --------------------------------------------------------
+// ---- scripted double --------------------------------------------------------
 
 #[derive(Default)]
 struct Scripted {
@@ -113,7 +113,7 @@ fn dj_noise_is_dropped_and_counted_and_bounded() {
     assert_eq!(
         t.recv(100).unwrap(),
         None,
-        "ruído infinito não prende o chamador"
+        "endless noise does not trap the caller"
     );
     assert!(start.elapsed() < Duration::from_millis(500));
 }
@@ -154,9 +154,9 @@ fn read_disconnect_maps_to_closed() {
 
 #[derive(Default, Clone)]
 struct DeviceScript {
-    /// Quadro injetado antes de cada resposta (ex.: resposta de outro cliente).
+    /// Frame injected before each reply (e.g. another client's reply).
     before_reply: Option<Vec<u8>>,
-    /// Fecha o lado do dispositivo depois de N requisições.
+    /// Closes the device side after N requests.
     close_after: Option<usize>,
 }
 
@@ -225,7 +225,7 @@ fn switch_over_socketpair_sends_three_exact_frames_and_sees_departure() {
 
 #[test]
 fn foreign_sw_id_reply_is_ignored_and_flagged() {
-    // outro cliente HID++ (ex.: Solaar) com sw_id 0x0F, mesma feature e função
+    // another HID++ client (e.g. Solaar) with sw_id 0x0F, same feature and function
     let foreign = vec![0x10, 3, 0x00, 0x0F, 0x07, 0x00, 0x00];
     let (h, join) = spawn_receiver(
         FakeTransport::new().with_device(3, mouse()),
@@ -244,7 +244,7 @@ fn foreign_sw_id_reply_is_ignored_and_flagged() {
     .unwrap();
     assert_eq!(
         r.feature_index, 3,
-        "índice 7 da resposta alheia não foi usado"
+        "index 7 of the foreign reply was not used"
     );
     assert!(t.stats().foreign_replies >= 1);
     drop(t);

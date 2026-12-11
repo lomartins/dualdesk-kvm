@@ -1,5 +1,5 @@
-//! Varredura de fontes: só `dualdesk-transport` toca nós de dispositivo e o
-//! `dualdesk-hidpp` continua codec puro (sem dependência de SO nem do transporte).
+//! Source scan: only `dualdesk-transport` touches device nodes and
+//! `dualdesk-hidpp` stays a pure codec (no OS or transport dependency).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ const DEVICE_TOKENS: [&str; 8] = [
     "FlockOperation",
 ];
 
-/// Mesmo conjunto do teste de isolamento do próprio hidpp, mais o transporte.
+/// Same set as hidpp's own isolation test, plus the transport.
 const HIDPP_FORBIDDEN: [&str; 12] = [
     "/dev/",
     "std::fs",
@@ -79,6 +79,11 @@ fn only_the_transport_crate_sources_touch_hid_devices() {
     let outside: Vec<_> = all
         .iter()
         .filter(|(f, _)| !f.starts_with("dualdesk-transport/src/"))
+        // dualdesk-ffi/src/abi.rs declares the C ABI *exports* of the menu
+        // bar app (#[no_mangle] pub unsafe extern "C" fn dd_*), not imports;
+        // its own tests/isolation.rs forbids device access. Only this file
+        // and only this token are exempt.
+        .filter(|(f, t)| !(f == "dualdesk-ffi/src/abi.rs" && t == "extern \"C\""))
         .collect();
     assert!(
         outside.is_empty(),
@@ -102,7 +107,7 @@ fn discovery_never_opens_device_nodes() {
         "write(",
         "dev_root.join(&name)).open",
     ] {
-        assert!(!src.contains(t), "discovery.rs contém {t:?}");
+        assert!(!src.contains(t), "discovery.rs contains {t:?}");
     }
 }
 
@@ -114,7 +119,7 @@ fn hidpp_stays_a_pure_codec() {
     for f in files {
         let text = fs::read_to_string(&f).unwrap();
         for t in HIDPP_FORBIDDEN {
-            assert!(!text.contains(t), "{} contém {t:?}", f.display());
+            assert!(!text.contains(t), "{} contains {t:?}", f.display());
         }
     }
     let manifest = fs::read_to_string(crates().join("dualdesk-hidpp/Cargo.toml")).unwrap();
@@ -133,7 +138,7 @@ fn only_the_cli_depends_on_the_transport() {
         assert_eq!(
             depends,
             name == "dualdesk-cli",
-            "{name}: dependência do transporte"
+            "{name}: depends on the transport"
         );
     }
 }

@@ -29,19 +29,3 @@ updates:
     commit-message:
       prefix: deps
 
-  # Hash-locked CI tool requirements (.github/requirements/*.txt) and the
-  # project's own pyproject.toml (build requirements only; no runtime deps).
-  - package-ecosystem: pip
-    directories:
-      - /
-      - /.github/requirements
-    schedule:
-      interval: weekly
-      day: monday
-      timezone: America/Sao_Paulo
-    open-pull-requests-limit: 5
-    groups:
-      python-tools:
-        patterns: ['*']
-    commit-message:
-      prefix: deps

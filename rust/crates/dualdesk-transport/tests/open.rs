@@ -1,6 +1,6 @@
-//! Política de abertura e mapeamento de erros. Os "nós" são arquivos
-//! temporários e um pty do próprio teste ligados por symlink com nome
-//! `hidrawN` dentro de um dev_root temporário. Nenhum /dev/hidraw real.
+//! Open policy and error mapping. The "nodes" are temporary files
+//! and a pty of the test itself, linked by symlinks named
+//! `hidrawN` inside a temporary dev_root. No real /dev/hidraw.
 #![cfg(target_os = "linux")]
 
 mod common;
@@ -41,7 +41,7 @@ impl Desk {
     }
 }
 
-/// pty do próprio teste: o lado escravo é um char device de verdade.
+/// The test's own pty: the slave side is a real char device.
 fn pty() -> (OwnedFd, PathBuf) {
     let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
     grantpt(&master).unwrap();
@@ -157,7 +157,7 @@ fn unapproved_node_is_refused_before_any_open() {
 #[test]
 fn eacces_is_permission_denied() {
     if is_root() {
-        eprintln!("root ignora modo 000; teste não se aplica");
+        eprintln!("root ignores mode 000; test does not apply");
         return;
     }
     let d = Desk::new();
@@ -197,11 +197,13 @@ fn second_open_is_busy_until_the_first_handle_drops() {
     let (_master, slave) = pty();
     std::os::unix::fs::symlink(&slave, d.node("hidraw2")).unwrap();
     let b = d.backend();
-    let first = b.open(&d.approved("hidraw2")).expect("pty é char device");
+    let first = b
+        .open(&d.approved("hidraw2"))
+        .expect("pty is a char device");
     assert_eq!(
         b.open(&d.approved("hidraw2")).err(),
         Some(OpenError::Busy),
-        "handle exclusivo entre instâncias"
+        "handle is exclusive across instances"
     );
     drop(first);
     assert!(b.open(&d.approved("hidraw2")).is_ok());

@@ -1,5 +1,5 @@
-//! Port 1:1 de tests/test_cli.py, tests/test_rehearsal.py e da ida-e-volta de
-//! tests/test_wire_roundtrip.py, executando o binário `dualdesk` real.
+//! 1:1 port of the former tests/test_cli.py, tests/test_rehearsal.py and the round trip of
+//! tests/test_wire_roundtrip.py, running the real `dualdesk` binary.
 
 use dualdesk_core::ledger::Ledger;
 use dualdesk_core::wire::{remote_with, COMMAND};

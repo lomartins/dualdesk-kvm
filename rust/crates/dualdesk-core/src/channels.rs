@@ -1,5 +1,5 @@
-//! Mapa de canais Easy-Switch independente para teclado e mouse, e o gate
-//! de vídeo. Canais são 1-based (1..=3), como impressos no periférico.
+//! Independent Easy-Switch channel maps for keyboard and mouse, and the video
+//! gate. Channels are 1-based (1..=3), as printed on the peripheral.
 
 use crate::model::Host;
 use crate::Blocked;
@@ -30,9 +30,9 @@ pub struct ChannelMap {
 }
 
 impl ChannelMap {
-    /// Validação estrita (como `events.channels` no Python): só `keyboard` e
-    /// `mouse`; cada um com `linux` e `mac` (e opcional `windows`), inteiros
-    /// 1..=3 sem repetição. Booleanos e floats são recusados.
+    /// Strict validation (as `events.channels` in the former Python): only `keyboard` and
+    /// `mouse`; each with `linux` and `mac` (and optional `windows`), integers
+    /// 1..=3 without repeats. Booleans and floats are refused.
     pub fn from_value(v: &Value) -> Result<ChannelMap, Blocked> {
         let missing = || Blocked::new("missing device maps");
         let obj = v.as_object().ok_or_else(missing)?;
@@ -85,9 +85,9 @@ impl ChannelMap {
     }
 }
 
-/// Pré-condição para qualquer troca vinda de chegada/borda: o KVM legado
-/// dispara DDC em toda chegada de teclado, então só `NoConcurrentWriter`
-/// (provado por quem chama) libera. Todo o resto falha fechado.
+/// Precondition for any switch coming from an arrival/edge: the legacy KVM
+/// fires DDC on every keyboard arrival, so only `NoConcurrentWriter`
+/// (proven by the caller) releases it. Everything else fails closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum VideoGate {

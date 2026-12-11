@@ -1,4 +1,4 @@
-//! Dublês compartilhados: sysfs falso em diretório temporário e descritores.
+//! Shared doubles: a fake sysfs in a temporary directory, and descriptors.
 #![allow(dead_code)]
 
 use std::fs;
@@ -12,7 +12,7 @@ pub const BOLT_HIDPP_DESC: &[u8] = &[
     0x00, 0x09, 0x02, 0x91, 0x00, 0xC0,
 ];
 
-/// Teclado boot (interface 0): página genérica, sem HID++.
+/// Boot keyboard (interface 0): generic page, no HID++.
 pub const KEYBOARD_BOOT_DESC: &[u8] = &[
     0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01,
     0x75, 0x01, 0x95, 0x08, 0x81, 0x02, 0xC0,
@@ -41,7 +41,7 @@ impl FakeSysfs {
         self.tmp.path().join("sys")
     }
 
-    /// Cria `devices/<dev>` com uevent/descritor e `class/hidraw/<name>/device` -> ele.
+    /// Creates `devices/<dev>` with uevent/descriptor and `class/hidraw/<name>/device` -> it.
     pub fn node(&self, name: &str, dev: &str, uevent: &str, desc: &[u8]) {
         let d = self.sys().join("devices").join(dev);
         fs::create_dir_all(&d).unwrap();
@@ -52,8 +52,8 @@ impl FakeSysfs {
         std::os::unix::fs::symlink(&d, c.join("device")).unwrap();
     }
 
-    /// Mesa de referência: Bolt (3 interfaces, 2 pareados), BT direto, Unifying,
-    /// um dispositivo não Logitech, uma entrada quebrada e um nome estranho.
+    /// Reference desk: Bolt (3 interfaces, 2 paired), direct BT, Unifying,
+    /// a non-Logitech device, a broken entry and a strange name.
     pub fn reference_desk() -> FakeSysfs {
         let fs_ = FakeSysfs::new();
         let usb = "pci0000:00/usb1/1-2";
@@ -151,7 +151,7 @@ impl FakeSysfs {
         fs_
     }
 
-    /// Conteúdo de todos os arquivos, ordenado: prova de que nada foi escrito.
+    /// Contents of all files, sorted: proof that nothing was written.
     pub fn snapshot(&self) -> Vec<(PathBuf, Vec<u8>)> {
         fn walk(p: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
             let mut entries: Vec<_> = fs::read_dir(p)

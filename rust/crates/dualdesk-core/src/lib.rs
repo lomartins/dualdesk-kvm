@@ -1,6 +1,6 @@
-//! Núcleo do DualDesk KVM em Rust: modelo da mesa, perfis com falha fechada,
-//! ledger com marcador pending, detector de borda e API de estado em JSON.
-//! Nenhum módulo daqui escreve em hardware.
+//! DualDesk KVM core in Rust: desk model, fail-closed profiles,
+//! ledger with a pending marker, edge detector and JSON state API.
+//! No module here writes to hardware.
 #![forbid(unsafe_code)]
 
 pub mod channels;

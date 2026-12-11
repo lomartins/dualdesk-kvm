@@ -1,98 +1,108 @@
-# Núcleo Rust do DualDesk
+# DualDesk Rust core
 
-Prévia. Sem hardware, sem Deskflow/KVM ao vivo, sem DDC, sem rede, sem sudo,
-sem pairing, sem autostart. `hardware_confirmed` é sempre `false`.
+Preview. No hardware, no live Deskflow/KVM, no DDC, no network, no sudo, no
+pairing, no autostart. `hardware_confirmed` is always `false`.
 
-## Equivalência com o Python
+## Test coverage by area
 
-Os 50 cenários de referência foram portados 1:1 como testes Rust:
+The reference scenarios of the first implementation were ported one to one
+as Rust tests, and the Rust tests are now the executable specification:
 
-| Python | Rust |
+| Area | Rust tests |
 |---|---|
-| test_modes (1) + test_transaction (7) | `core/tests/transaction.rs` (9) |
-| test_store (2) | `core/tests/store.rs` (3) |
-| test_events (5) + gate de vídeo | `core/tests/events.rs` (7) |
-| test_ddc (3) + test_quartz (1) | `core/tests/observe.rs` (4) |
-| test_ssh (1) + test_wire_roundtrip (2) | `core/tests/wire.rs` (3) |
-| test_cli (5) + test_rehearsal (1) + roundtrip (1) | `cli/tests/cli.rs` (7) |
-| test_edge (17, borda 60533b1) | `core/tests/edge.rs` (17) |
-| test_hypr (4, borda 60533b1) | `core/tests/hypr.rs` (4) |
+| Transactions, rollback, mode planning | `core/tests/transaction.rs` |
+| Ledger store, lock, pending marker | `core/tests/store.rs` |
+| Arrival events, video gate | `core/tests/events.rs` |
+| DDC / Quartz observation (injected executor) | `core/tests/observe.rs` |
+| SSH wire envelope | `core/tests/wire.rs` |
+| Edge detector (from branch commit 60533b1) | `core/tests/edge.rs` |
+| Hyprland IPC against a fake compositor | `core/tests/hypr.rs` |
+| Stable JSON API keys | `core/tests/api.rs` |
+| CLI commands and exit codes | `cli/tests/` |
+| HID++ codec, ChangeHost, errors/events | `hidpp/tests/` |
+| HID transport on a simulated bench | `transport/tests/` |
+| Release helper (version, cask, ci-gate) | `release/tests/release.rs` |
 
-`cli/tests/parity.rs` roda a CLI Python e a Rust com os mesmos comandos em
-diretórios novos e exige JSON idêntico (15 comparações). Pula se não houver
-`python3`.
+Run them all with `cd rust && cargo test --workspace --locked`.
 
-## Borda
+## Edge
 
-Só dispara vindo do interior: cursor que já começa (ou para) na faixa nunca
-dispara; exige `dwell_ms` contínuo; intervalo entre amostras maior que
-`max_gap_ms` (80) reinicia o dwell; depois do disparo fica travado até sair
-`rearm_px` e passar `cooldown_ms` (3000). Perfil `full` desliga a borda. O
-relógio é o `t_ms` das amostras (injetado).
+Fires only from the interior: a cursor that starts (or stops) in the strip
+never fires; it needs a continuous `dwell_ms`; a gap between samples larger
+than `max_gap_ms` (80) restarts the dwell; after firing it stays latched
+until the cursor leaves by `rearm_px` and `cooldown_ms` (3000) passes. The
+`full` profile turns the edge off. The clock is the `t_ms` of the samples
+(injected).
 
-## ChangeHost nativo (0x1814)
+## Native ChangeHost (0x1814)
 
-- Canal impresso 1..3 (config, Solaar na troca) ↔ host HID++ 0..2 no quadro.
-- Índice da feature obtido via IRoot a cada conexão; nunca reaproveitado.
-- fn1 não tem resposta: sucesso = quadro enviado (`status: requested`);
-  `arrival` fica `unverified`. Queda do link (0x41 com 0x40) só vira
-  `departure_observed`, nunca chegada.
-- Ordem: mouse, depois teclado (`mouse_to_keyboard_ms` = 150).
+- Printed channel 1..3 (config, Solaar when switching) maps to HID++ host
+  0..2 in the frame.
+- The feature index comes from IRoot on every connection; it is never reused.
+- fn1 has no reply: success = frame sent (`status: requested`); `arrival`
+  stays `unverified`. A link drop (0x41 with 0x40) is only a
+  `departure_observed`, never an arrival.
+- Order: mouse, then keyboard (`mouse_to_keyboard_ms` = 150).
 
-## Gate de vídeo (falha fechada)
+## Video gate (fails closed)
 
-O KVM legado aplica DDC a cada chegada de teclado, então trocar o canal do
-teclado pode mexer no vídeo. `VideoGate` = `unknown` (padrão) |
-`concurrent-writer` | `no-concurrent-writer`. Só o último libera; os outros
-devolvem `Blocked`, nenhum quadro é enviado e a CLI sai com 2
-(`status: blocked-by-gate`). Ninguém detecta o escritor ainda: a casca precisa
-provar e declarar.
+The legacy KVM applies DDC on every keyboard arrival, so switching the
+keyboard channel can touch the video. `VideoGate` = `unknown` (default) |
+`concurrent-writer` | `no-concurrent-writer`. Only the last one lets a switch
+through; the others return `Blocked`, no frame is sent and the CLI exits 2
+(`status: blocked-by-gate`). Nothing detects the writer yet: the shell has to
+prove it and declare it.
 
-## API JSON estável
+## Stable JSON API
 
-- Estado (`status`, `simulate`, `rpc`): chaves `desk`, `hardware_confirmed`,
-  `last`, `mode`, `revision`, `source`, `status`: iguais às do Python
-  (`core/tests/api.rs` fixa as chaves).
-- Eventos (`edge-replay`): `{"api": "dualdesk-events/v1", "events": [...],
-  "frames_sent", "hardware", "hardware_confirmed"}`; tipos `edge-fire`,
-  `change-host` (com `frame` e `receipt`), `blocked`, `inactive`.
+- State (`status`, `simulate`, `rpc`): keys `desk`, `hardware_confirmed`,
+  `last`, `mode`, `revision`, `source`, `status` (`core/tests/api.rs` pins the
+  keys).
+- Events (`edge-replay`): `{"api": "dualdesk-events/v1", "events": [...],
+  "frames_sent", "hardware", "hardware_confirmed"}`; types `edge-fire`,
+  `change-host` (with `frame` and `receipt`), `blocked`, `inactive`.
 - `Detector::snapshot()`: `dwell_since`, `edge`, `fired_at`, `last_t`, `state`
   (`wait-interior` | `ready` | `dwelling` | `latched`).
 
-## Matriz de plataformas (provada pela CI)
+## Platform matrix (proven by CI)
 
-Workflow `.github/workflows/rust.yml`, toolchain Rust `1.94.1` pinado, `--locked`
-em tudo. Resultado do run 48676349564 (commit fe24310); a coluna "Prova" só
-diz o que o runner executou, não o que se espera de outros ambientes.
+Workflow `.github/workflows/rust.yml`, Rust toolchain `1.94.1` pinned,
+`--locked` everywhere. Result of run 48676349564 (commit fe24310); the "Proof"
+column says only what the runner executed, not what to expect elsewhere. The
+test count is from that run; the workspace has more tests today, so read the
+current run page for the live number.
 
-| Alvo | Runner | fmt | clippy `-D warnings` | `cargo test --workspace` | `build --release` + fumaça do binário |
+| Target | Runner | fmt | clippy `-D warnings` | `cargo test --workspace` | `build --release` + binary smoke |
 |---|---|---|---|---|---|
-| Linux x86_64 (`x86_64-unknown-linux-gnu`) | `ubuntu-latest` | ok | ok | 88 de 88 | ok (ELF x86-64) |
-| macOS arm64 (`aarch64-apple-darwin`) | `macos-latest` | ok | ok | 88 de 88 | ok (Mach-O arm64) |
-| macOS Intel (`x86_64-apple-darwin`) | `macos-15-intel` | ok | ok | 88 de 88 | ok (Mach-O x86_64) |
-| Linux, MSRV `1.89.0` (`rust-version`) | `ubuntu-latest` | n/a | n/a | 88 de 88 | n/a |
+| Linux x86_64 (`x86_64-unknown-linux-gnu`) | `ubuntu-latest` | ok | ok | 88 of 88 | ok (ELF x86-64) |
+| macOS arm64 (`aarch64-apple-darwin`) | `macos-latest` | ok | ok | 88 of 88 | ok (Mach-O arm64) |
+| macOS Intel (`x86_64-apple-darwin`) | `macos-15-intel` | ok | ok | 88 of 88 | ok (Mach-O x86_64) |
+| Linux, MSRV `1.89.0` (`rust-version`) | `ubuntu-latest` | n/a | n/a | 88 of 88 | n/a |
 
-- Os mesmos 88 testes rodam nos quatro ambientes, sem `cfg` por plataforma e sem
-  testes ignorados. Inclui o IPC Hyprland contra compositor falso (socket Unix) e
-  a paridade com o Python (`parity.rs`, que roda `python3 -m dualdesk` do
-  runner; no macOS levou 2 s, então não foi pulado).
-- A fumaça roda `doctor`, `plan all-mac`, `simulate split`, `status` e exige que
-  `apply all-linux` saia com erro. `doctor` no macOS não acha `ddcutil`.
-- Cada job envia o binário `dualdesk` e o `.sha256` como artifact
+- The same tests run in all four environments, with no per-platform `cfg` and
+  no ignored tests. That includes Hyprland IPC against a fake compositor
+  (Unix socket).
+- The smoke test runs `doctor`, `plan all-mac`, `simulate split`, `status`
+  and requires `apply all-linux` to exit with an error. `doctor` on macOS
+  does not find `ddcutil`.
+- Each job uploads the `dualdesk` binary and its `.sha256` as an artifact
   (`dualdesk-linux-x86_64`, `dualdesk-macos-aarch64`, `dualdesk-macos-x86_64`,
-  14 dias). São binários de CI, sem assinatura e sem notarização.
-- `macos-13` foi aposentado pelo GitHub; o Intel usa `macos-15-intel`.
+  14 days). They are CI binaries, unsigned and not notarized.
+- `macos-13` was retired by GitHub; Intel uses `macos-15-intel`.
 
-O que isto **não** prova: nenhum acesso a hardware, a DDC, ao Quartz real, ao
-hidraw ou a Hyprland real, em nenhuma plataforma. "Compila e passa nos testes
-offline" não é "funciona no desktop". Windows e Linux aarch64 não são testados.
+What this does **not** prove: no access to hardware, DDC, the real Quartz,
+hidraw or a real Hyprland, on any platform. "Builds and passes the offline
+tests" is not "works on the desktop". Windows and Linux aarch64 are not
+tested.
 
-## Sem prova
+## Not proven
 
-- Nenhum quadro foi enviado a um receptor Bolt real; o MX Mechanical Mini e o
-  MX Master 4 trocarem por 0x1814 sem Solaar não foi observado.
-- Não há transporte hidraw; ele precisa de janela assistida aprovada.
-- O gate de vídeo é declarado, não detectado.
-- Sondas DDC/Quartz reais (`probe-input`, `probe-layout`) seguem só no Python;
-  o Rust tem a lógica com executor injetado.
-- IPC Hyprland testado só contra compositor falso.
+- No frame has been sent to a real Bolt receiver; the MX Mechanical Mini and
+  MX Master 4 switching over 0x1814 without Solaar has not been observed.
+- The hidraw transport exists (see [hid-transport.md](hid-transport.md)) but
+  has only run on a simulated bench; opening a real device needs an approved,
+  assisted window.
+- The video gate is declared, not detected.
+- Real DDC/Quartz probes (`probe-input`, `probe-layout`) need their own
+  authorized on-device validation; the logic runs with an injected executor.
+- Hyprland IPC was tested only against a fake compositor.

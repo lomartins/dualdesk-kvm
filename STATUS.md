@@ -1,28 +1,27 @@
-# Preview status: 0.1.0a1
+# Preview status
 
-[GitHub prerelease](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [CI results](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) · [License and origins](ORIGINS.md) · [Guia em português](docs/pt-BR.md)
+The version is `[workspace.package] version` in `rust/Cargo.toml`. [Releases](https://github.com/lomartins/dualdesk-kvm/releases) · [CI results](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) · [License and origins](ORIGINS.md)
 
-This preview covers simulation and permission/safety modeling. Local checks ran on Linux. The GitHub Actions matrix (`ci.yml`) exercises the offline Python CLI on Ubuntu with Python 3.10 to 3.14 and on macOS with 3.10 and 3.14, and the Rust core on Linux, macOS arm64 and macOS Intel; see the run page for results. Neither checks a physical Mac, HID device, DDC GET/SET, compositor, KVM endpoint or Deskflow session. Windows is not supported as an agent. Physical switching is unavailable and hardware latency is unknown.
+This preview covers simulation and permission/safety modeling. Local checks ran on Linux. The GitHub Actions matrix (`ci.yml`) builds and tests the Rust workspace on Linux, macOS arm64 and macOS Intel; see the run page for results. Neither checks a physical Mac, HID device, DDC GET/SET, compositor, KVM endpoint or Deskflow session. Windows is not supported as an agent. Physical switching is unavailable and hardware latency is unknown.
 
 ## Reproduce from a checkout
 
 ```sh
-python3 -B -m unittest discover -s tests -v
-python3 -m venv .venv
-.venv/bin/python -m pip install .
-.venv/bin/dualdesk doctor
-.venv/bin/dualdesk plan split
-PATH="$PWD/.venv/bin:$PATH" .venv/bin/python tools/replay.py
+cd rust
+cargo test --workspace --locked
+cargo build --release --locked -p dualdesk-cli
+./target/release/dualdesk doctor
+./target/release/dualdesk plan split
+./target/release/dualdesk --state-dir "$(mktemp -d)" edge-replay examples/edge-replay.json --video-gate no-concurrent-writer
 ```
 
-Building from source can fetch setuptools. The installed CLI and replay need no runtime packages, devices or network for these checks. See the [failure drills](docs/operations.md#failure-and-recovery).
+Building from source fetches crates from the registry unless you build with `--offline` and a warm cache. The binary and the tests need no runtime packages, devices or network. See the [failure drills](docs/operations.md#failure-and-recovery).
 
 ## What the checks cover
 
 - Mode planning, compensation, generation invalidation, locking/crash fence, event freshness and per-device channel maps, both read-only observers with synthetic fixtures, CLI, restricted transport framing and receipts, and operator drills.
 - `rehearse-failure lost-ack` ends `rolled-back` (exit 2); `hotplug` ends `recovery-required` (exit 2); a write-ahead `pending` marker fences new work.
 - Selecting `split` leaves keyboard and mouse where they are. A subsequent accepted arrival makes the modeled mouse follow the keyboard without changing video. No physical HID delivery was tested.
-- `tools/bench.py` times only the in-memory model. It excludes startup, fsync, transport, DDC and layout settling.
 
 ## Gates before any physical integration
 

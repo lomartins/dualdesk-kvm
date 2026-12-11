@@ -1,4 +1,4 @@
-//! Receptor + dispositivos HID++ simulados em memória, para testes.
+//! In-memory simulated HID++ receiver + devices, for tests.
 
 use crate::frame::{Frame, ReportKind};
 use crate::transport::{Transport, TransportError};
@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, VecDeque};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FakeDevice {
     pub wpid: u16,
-    /// Feature ids; o índice HID++ é a posição + 1 (0 é IRoot).
+    /// Feature ids; the HID++ index is the position + 1 (0 is IRoot).
     pub features: Vec<u16>,
     pub host_count: u8,
     pub current_host: u8,

@@ -10,6 +10,10 @@
 #   ./scripts/macos/build-dmg.sh --codesign --notarize
 #   ./scripts/macos/build-dmg.sh --binary PATH --stage-only   # any OS, no hdiutil
 #
+# On macOS the image also carries DualDesk.app, the SwiftUI menu bar app,
+# built by scripts/macos/build-app.sh (or taken from --app PATH). Elsewhere
+# the app is left out unless --app is given.
+#
 # Signing is opt-in and reads everything from the environment; no identity,
 # password or key lives in this repository:
 #   DUALDESK_CODESIGN_IDENTITY   e.g. "Developer ID Application: Name (TEAMID)"
@@ -32,7 +36,8 @@ Options:
   --version V      version string used in file and volume names
   --binary PATH    skip cargo and lipo; use this universal Mach-O binary
   --stage-only     stop after building the volume folder (works on Linux)
-  --no-app         do not add the informational DualDesk.app shell
+  --app PATH       use this prebuilt DualDesk.app instead of build-app.sh
+  --no-app         do not add DualDesk.app (menu bar app)
   --codesign       sign binary, app and image with DUALDESK_CODESIGN_IDENTITY
   --notarize       submit to Apple notary service and staple (needs --codesign)
   -h, --help       show this help
@@ -49,6 +54,7 @@ RUST_DIR="$REPO_ROOT/rust"
 OUT_DIR="$REPO_ROOT/dist/macos"
 VERSION="${DUALDESK_VERSION:-}"
 BINARY=""
+APP_SRC=""
 STAGE_ONLY=0
 WITH_APP=1
 CODESIGN=0
@@ -59,6 +65,7 @@ while [ $# -gt 0 ]; do
     --out) [ $# -ge 2 ] || die "--out needs a value"; OUT_DIR=$2; shift 2 ;;
     --version) [ $# -ge 2 ] || die "--version needs a value"; VERSION=$2; shift 2 ;;
     --binary) [ $# -ge 2 ] || die "--binary needs a value"; BINARY=$2; shift 2 ;;
+    --app) [ $# -ge 2 ] || die "--app needs a value"; APP_SRC=$2; shift 2 ;;
     --stage-only) STAGE_ONLY=1; shift ;;
     --no-app) WITH_APP=0; shift ;;
     --codesign) CODESIGN=1; shift ;;
@@ -100,6 +107,13 @@ if [ "$STAGE_ONLY" = 0 ] && [ "$IS_DARWIN" = 0 ]; then
 fi
 if [ -z "$BINARY" ] && [ "$IS_DARWIN" = 0 ]; then
   die "building Mach-O needs macOS; on other systems pass --binary (see docs/macos-dmg.md)"
+fi
+if [ -n "$APP_SRC" ] && [ "$WITH_APP" = 0 ]; then
+  die "--app and --no-app are mutually exclusive"
+fi
+if [ "$WITH_APP" = 1 ] && [ -z "$APP_SRC" ] && [ "$IS_DARWIN" = 0 ]; then
+  log "not on macOS and no --app: the image will not contain DualDesk.app"
+  WITH_APP=0
 fi
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1 ($2)"; }
@@ -177,8 +191,7 @@ What this is
   tool. It plans and simulates how two external monitors and shared
   peripherals would move between Linux and macOS. It does not switch any
   hardware: \`dualdesk apply\` always exits 2 without acting.
-  There is no graphical interface yet. DualDesk.app only explains this and
-  can copy the CLI for you.
+$(app_readme_en)
 
 Install (no sudo)
   Open Terminal and run:
@@ -202,15 +215,6 @@ Unsigned build
 
 Source, license and checks: https://github.com/lomartins/dualdesk-kvm (MIT)
 
-----------------------------------------------------------------------------
-DualDesk KVM ${VERSION} para macOS (prévia de linha de comando)
-
-Binário universal (Apple Silicon + Intel) da CLI \`dualdesk\`. Planeja e
-simula; não troca hardware (\`dualdesk apply\` sempre sai com 2). Ainda não há
-interface gráfica: DualDesk.app só explica isso e pode instalar a CLI.
-Instalação sem sudo: /Volumes/"${VOLNAME}"/install.sh
-Build não assinada: o Gatekeeper pode bloquear; o install.sh confere o
-SHA-256 e tira a quarentena só do arquivo instalado.
 EOF
 }
 
@@ -293,51 +297,36 @@ EOF
   chmod 0755 "$STAGE/install.sh"
 }
 
-write_app() {
-  # A minimal, honest bundle: no UI framework, just a dialog that says this
-  # is a CLI preview and can run the bundled installer. No icon yet.
-  local app="$STAGE/DualDesk.app"
-  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  cat >"$app/Contents/Info.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>DualDesk</string>
-  <key>CFBundleIdentifier</key><string>io.github.lomartins.dualdesk-kvm.cli-preview</string>
-  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>DualDesk</string>
-  <key>CFBundleDisplayName</key><string>DualDesk (CLI preview)</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-  <key>CFBundleVersion</key><string>${VERSION}</string>
-  <key>LSMinimumSystemVersion</key><string>${MACOSX_DEPLOYMENT_TARGET}</string>
-  <key>NSHumanReadableCopyright</key><string>MIT License. Preview without hardware control.</string>
-</dict>
-</plist>
-EOF
-  cat >"$app/Contents/MacOS/DualDesk" <<EOF
-#!/bin/bash
-# DualDesk.app is an informational shell around the CLI. It has no GUI.
-RES="\$(cd "\$(dirname "\$0")/../Resources" && pwd)"
-MSG="DualDesk KVM ${VERSION} is a command line preview. There is no graphical interface yet and nothing here switches hardware (apply stays blocked).
+app_readme_en() {
+  if [ "$WITH_APP" = 1 ]; then
+    cat <<'EOT'
+  DualDesk.app (macOS 13+) is a menu bar preview: it shows the last
+  simulated mode (Local/Split), the plan of each profile, edge trigger
+  preferences and the state of the privacy permissions, reading the same
+  Rust core in process. It cannot switch hardware either. Drag it to
+  /Applications; it has no Dock icon (look for it in the menu bar).
+EOT
+  else
+    printf '  This image has no graphical app.\n'
+  fi
+}
 
-Install the dualdesk command for your user (no sudo)?"
-CHOICE=\$(/usr/bin/osascript -e 'on run argv' -e 'button returned of (display dialog (item 1 of argv) with title "DualDesk (CLI preview)" buttons {"Close", "Open README", "Install CLI"} default button "Install CLI")' -e 'end run' "\$MSG" 2>/dev/null) || exit 0
-case "\$CHOICE" in
-  "Install CLI")
-    if OUT=\$("\$RES/install.sh" 2>&1); then
-      /usr/bin/osascript -e 'on run argv' -e 'display dialog (item 1 of argv) with title "DualDesk" buttons {"OK"} default button "OK"' -e 'end run' "\$OUT" >/dev/null 2>&1
-    else
-      /usr/bin/osascript -e 'on run argv' -e 'display alert "DualDesk install failed" message (item 1 of argv)' -e 'end run' "\$OUT" >/dev/null 2>&1
-    fi ;;
-  "Open README") /usr/bin/open -e "\$RES/README.txt" ;;
-esac
-EOF
-  chmod 0755 "$app/Contents/MacOS/DualDesk"
-  cp "$STAGE/dualdesk" "$STAGE/install.sh" "$STAGE/README.txt" "$STAGE/SHA256SUMS" "$app/Contents/Resources/"
-  printf 'APPL????' >"$app/Contents/PkgInfo"
+add_app() {
+  # The real app: SwiftUI menu bar extra over dualdesk-ffi (no subprocess).
+  local src="$APP_SRC"
+  if [ -z "$src" ]; then
+    "$SCRIPT_DIR/build-app.sh" --out "$WORK_DIR/app" --version "$VERSION" >/dev/null
+    src="$WORK_DIR/app/DualDesk.app"
+  fi
+  [ -f "$src/Contents/Info.plist" ] || die "not an app bundle: $src"
+  [ -x "$src/Contents/MacOS/DualDesk" ] || die "app executable missing: $src/Contents/MacOS/DualDesk"
+  rm -rf "$STAGE/DualDesk.app"
+  # ditto keeps the bundle's signature and extended attributes intact.
+  if command -v ditto >/dev/null 2>&1; then
+    ditto "$src" "$STAGE/DualDesk.app"
+  else
+    cp -R "$src" "$STAGE/DualDesk.app"
+  fi
 }
 
 stage_volume() {
@@ -358,7 +347,7 @@ stage_volume() {
   write_installer
   (cd "$STAGE" && printf '%s  %s\n' "$(sha256_of dualdesk)" dualdesk >SHA256SUMS)
   if [ "$WITH_APP" = 1 ]; then
-    write_app
+    add_app
     if [ "$IS_DARWIN" = 1 ]; then
       if [ "$CODESIGN" = 1 ]; then
         sign "$STAGE/DualDesk.app" --options runtime

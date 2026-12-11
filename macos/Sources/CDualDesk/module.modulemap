@@ -1,0 +1,5 @@
+module CDualDesk [system] {
+    header "dualdesk.h"
+    link "dualdesk_ffi"
+    export *
+}

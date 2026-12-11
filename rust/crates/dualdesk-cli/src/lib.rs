@@ -5,3 +5,5 @@
 pub mod cli;
 pub mod handoff;
 pub mod hidplan;
+pub mod probe;
+pub mod wayle;

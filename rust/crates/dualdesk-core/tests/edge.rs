@@ -209,13 +209,13 @@ fn latch_requires_interior_rearm_and_cooldown() {
     at(&mut d, 3000, 20);
     let fired = (0..20).filter(|_| at(&mut d, 3839, 20).is_some()).count();
     assert_eq!(fired, 1);
-    // só balança perto da borda: sem rearm, sem segundo disparo
+    // only wobbles near the edge: no rearm, no second fire
     for _ in 0..50 {
         for x in [3830, 3839] {
             assert_eq!(at(&mut d, x, 20), None);
         }
     }
-    // sair além de rearm_px rearma só depois do cooldown
+    // leaving beyond rearm_px rearms only after the cooldown
     at(&mut d, 3700, 20);
     for _ in 0..20 {
         assert_eq!(at(&mut d, 3839, 20), None);
@@ -244,7 +244,7 @@ fn out_of_order_sample_resets() {
     assert_eq!(d.snapshot(), before, "Blocked sem alterar o estado");
 }
 
-// ---- OtherSides (G5, G6, D8) — "teste depois" na referência ----------------
+// ---- OtherSides (G5, G6, D8): "test later" in the reference ----------------
 
 fn edge_at(monitor: &str, side: &str) -> Edge {
     let mut c = cfg();

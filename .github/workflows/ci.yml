@@ -25,8 +25,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  PYTHONDONTWRITEBYTECODE: '1'
-  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  RUST_TOOLCHAIN: '1.94.1'
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  SHELLCHECK_VERSION: 0.11.0
+  SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
@@ -39,12 +42,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Tools from hash-locked requirements
+      - name: Install actionlint and shellcheck (versions and checksums pinned in env)
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/lint"
-          "$RUNNER_TEMP/lint/bin/python" -m pip install -q --require-hashes -r .github/requirements/lint.txt
-          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/lint-bin"
+          al="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$al" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$al"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$al" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$al" -C "$RUNNER_TEMP/lint-bin" actionlint
+          sc="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSLo "$RUNNER_TEMP/$sc" "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/$sc"
+          echo "$SHELLCHECK_SHA256  $RUNNER_TEMP/$sc" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/$sc" -C "$RUNNER_TEMP/lint-bin" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          echo "$RUNNER_TEMP/lint-bin" >> "$GITHUB_PATH"
       - name: bash -n and shellcheck on every tracked shell script
         run: |
           set -euo pipefail
@@ -84,46 +94,30 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --exit-code 1 .
 
-  python:
-    name: python ${{ matrix.python }} (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  release-meta:
+    name: release metadata (rust/Cargo.toml version)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
-        include:
-          # The package is pure Python with no dependencies, so macOS runs the
-          # oldest and newest supported versions only. This keeps the macOS
-          # fan-out at four jobs per run (two here, two in rust.yml), below
-          # the five concurrent macOS jobs a free account gets.
-          - os: macos-latest
-            python: '3.10'
-          - os: macos-latest
-            python: '3.14'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - name: unittest
-        run: python -m unittest discover -s tests -v
-      - name: Install without dependencies
-        run: python -m pip install --no-deps .
-      - name: Installed CLI smoke (no hardware)
-        working-directory: ${{ runner.temp }}
+      - name: Toolchain ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Version is valid SemVer (X.Y.Z[-alpha|beta|rc.N])
+        working-directory: rust
+        run: cargo run --quiet --locked -p dualdesk-release -- version check
+      - name: A tag built from this version is accepted, a different one is refused
+        working-directory: rust
         run: |
           set -euo pipefail
-          dualdesk doctor
-          dualdesk plan all-mac
-          dualdesk --state-dir "$RUNNER_TEMP/preview" simulate split
-          dualdesk --state-dir "$RUNNER_TEMP/preview" status
-          python "$GITHUB_WORKSPACE/tools/replay.py"
-      - name: Release metadata is consistent (pyproject.toml vs rust/Cargo.toml)
-        run: python scripts/release/version.py check
+          tag="$(cargo run --quiet --locked -p dualdesk-release -- version github-output | sed -n 's/^tag=//p')"
+          cargo run --quiet --locked -p dualdesk-release -- version check --tag "$tag"
+          if cargo run --quiet --locked -p dualdesk-release -- version check --tag v999.0.0; then
+            echo "a mismatching tag must fail"; exit 1
+          fi
 
   rust:
     name: rust
@@ -136,7 +130,7 @@ jobs:
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [lint, secrets, python, rust]
+    needs: [lint, secrets, release-meta, rust]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -144,16 +138,14 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          python3 - <<'EOF'
-          import json, os, sys
-          needs = json.loads(os.environ["NEEDS"])
-          bad = {name: job["result"] for name, job in needs.items() if job["result"] != "success"}
-          for name, job in sorted(needs.items()):
-              print(f"{name:10s} {job['result']}")
-          if not needs:
-              sys.exit("ci-gate: no dependencies were evaluated")
-          if bad:
-              # failure, cancelled and skipped all block: nothing here is optional.
-              sys.exit(f"ci-gate: not green: {bad}")
-          print("ci-gate: all required jobs succeeded")
-          EOF
+          set -euo pipefail
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key)\t\(.value.result)"' | sort
+          if [ "$(echo "$NEEDS" | jq 'length')" = "0" ]; then
+            echo "ci-gate: no dependencies were evaluated"; exit 1
+          fi
+          # failure, cancelled and skipped all block: nothing here is optional.
+          bad="$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"')"
+          if [ -n "$bad" ]; then
+            echo "ci-gate: not green: $bad"; exit 1
+          fi
+          echo "ci-gate: all required jobs succeeded"

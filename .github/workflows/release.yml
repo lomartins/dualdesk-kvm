@@ -3,7 +3,7 @@ name: release
 # Builds every release asset for one commit and, only for a real tag, creates
 # a DRAFT GitHub release. Publishing the draft is always a manual click.
 #
-#   push tag v*            -> full run, draft release (prerelease if a/b/rc)
+#   push tag v*            -> full run, draft release (prerelease if -alpha/-beta/-rc)
 #   push release-dry-run/* -> always a dry run. Lets a branch rehearse the
 #                             whole pipeline before this file is on main
 #                             (workflow_dispatch only sees default-branch files).
@@ -12,9 +12,9 @@ name: release
 #                             attestation. dry_run=false only works when the
 #                             run was started from a tag ref.
 #
-# Gates: tag == pyproject.toml == rust/Cargo.toml (scripts/release/version.py),
+# Gates: tag == rust/Cargo.toml version (`dualdesk-release version check`),
 # and ci.yml's `ci-gate` must be green for the exact same SHA
-# (scripts/release/require-ci-gate.py). A real release also requires the SHA
+# (`dualdesk-release ci-gate`). A real release also requires the SHA
 # to be on main. Details: docs/ci.md.
 #
 # macOS signing/notarization is OFF unless the repository *variables*
@@ -42,16 +42,14 @@ concurrency:
 env:
   RUST_TOOLCHAIN: '1.94.1'
   CARGO_TERM_COLOR: never
-  PIP_DISABLE_PIP_VERSION_CHECK: '1'
 
 jobs:
   meta:
     name: version and mode
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.v.outputs.version }}
-      cargo_version: ${{ steps.v.outputs.cargo_version }}
       tag: ${{ steps.v.outputs.tag }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       dry_run: ${{ steps.v.outputs.dry_run }}
@@ -59,15 +57,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: tool
+        uses: ./.github/actions/release-tool
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
       - id: v
         name: Resolve version, tag and dry-run mode
         env:
+          REL: ${{ steps.tool.outputs.bin }}
           DRY_RUN_INPUT: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            python3 scripts/release/version.py check --tag "$GITHUB_REF_NAME"
-            python3 scripts/release/version.py github-output --tag "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            "$REL" version check --tag "$GITHUB_REF_NAME"
+            "$REL" version github-output --tag "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
             if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN_INPUT" = "true" ]; then
               dry=true
             else
@@ -79,8 +82,8 @@ jobs:
               echo "::error::a real release must start from a tag ref (v<version>); use dry_run=true on branches"
               exit 1
             fi
-            python3 scripts/release/version.py check
-            python3 scripts/release/version.py github-output >> "$GITHUB_OUTPUT"
+            "$REL" version check
+            "$REL" version github-output >> "$GITHUB_OUTPUT"
             dry=true
           fi
           echo "dry_run=$dry" >> "$GITHUB_OUTPUT"
@@ -105,10 +108,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: tool
+        uses: ./.github/actions/release-tool
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Wait for ci.yml / ci-gate on ${{ github.sha }}
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/release/require-ci-gate.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --timeout 2400
+          GH_TOKEN: ${{ github.token }}
+          REL: ${{ steps.tool.outputs.bin }}
+        run: |
+          "$REL" ci-gate --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --timeout 2400
       - name: A real release must point at a commit on main
         if: needs.meta.outputs.dry_run != 'true'
         env:
@@ -121,49 +130,6 @@ jobs:
             identical|behind) ;;
             *) echo "::error::$GITHUB_SHA is not on main (compare status: $status)"; exit 1 ;;
           esac
-
-  python-dist:
-    name: python wheel + sdist
-    needs: [meta, gate]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Build tools from hash-locked requirements
-        run: python -m pip install -q --require-hashes -r .github/requirements/release.txt
-      - name: python -m build
-        run: python -m build --outdir "$RUNNER_TEMP/dist" .
-      - name: twine check --strict and file names
-        env:
-          VERSION: ${{ needs.meta.outputs.version }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/dist"
-          ls -l
-          test -f "dualdesk_kvm-$VERSION-py3-none-any.whl"
-          test -f "dualdesk_kvm-$VERSION.tar.gz"
-          twine check --strict ./*
-      - name: Smoke test the wheel in a clean venv
-        env:
-          VERSION: ${{ needs.meta.outputs.version }}
-        run: |
-          set -euo pipefail
-          python -m venv "$RUNNER_TEMP/smoke"
-          "$RUNNER_TEMP/smoke/bin/pip" install -q --no-deps "$RUNNER_TEMP/dist/dualdesk_kvm-$VERSION-py3-none-any.whl"
-          cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/smoke/bin/dualdesk" doctor
-          "$RUNNER_TEMP/smoke/bin/dualdesk" plan all-mac
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rel-python-${{ github.sha }}
-          path: ${{ runner.temp }}/dist/*
-          if-no-files-found: error
-          retention-days: 7
 
   rust-linux:
     name: rust ${{ matrix.target }}
@@ -233,7 +199,6 @@ jobs:
     uses: ./.github/workflows/release-macos.yml
     with:
       version: ${{ needs.meta.outputs.version }}
-      linux_cross: false
       sign: ${{ vars.DUALDESK_MACOS_SIGN == 'true' }}
       notarize: ${{ vars.DUALDESK_MACOS_NOTARIZE == 'true' }}
     secrets:
@@ -257,22 +222,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: tool
+        uses: ./.github/actions/release-tool
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.macos.outputs.artifact }}
           path: ${{ runner.temp }}/mac
       - name: Generate Casks/dualdesk.rb for the release URL
         env:
+          REL: ${{ steps.tool.outputs.bin }}
           VERSION: ${{ needs.meta.outputs.version }}
           NAME: ${{ needs.macos.outputs.name }}
         run: |
           set -euo pipefail
-          python3 scripts/release/make-cask.py --version "$VERSION" --dmg "$RUNNER_TEMP/mac/$NAME.dmg" \
+          "$REL" cask --version "$VERSION" --dmg "$RUNNER_TEMP/mac/$NAME.dmg" \
             --out "$RUNNER_TEMP/cask/Casks/dualdesk.rb"
           cat "$RUNNER_TEMP/cask/Casks/dualdesk.rb"
           { echo '### Casks/dualdesk.rb'; echo '```ruby'; cat "$RUNNER_TEMP/cask/Casks/dualdesk.rb"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Install test from a throwaway local tap (file:// URL, nothing published)
         env:
+          REL: ${{ steps.tool.outputs.bin }}
           VERSION: ${{ needs.meta.outputs.version }}
           NAME: ${{ needs.macos.outputs.name }}
         run: |
@@ -287,7 +258,7 @@ jobs:
           brew style --cask dualdesk-ci/local/dualdesk
           # Offline audit only: the release URL does not exist before publishing.
           brew audit --cask --strict dualdesk-ci/local/dualdesk
-          python3 scripts/release/make-cask.py --version "$VERSION" --dmg "$RUNNER_TEMP/mac/$NAME.dmg" \
+          "$REL" cask --version "$VERSION" --dmg "$RUNNER_TEMP/mac/$NAME.dmg" \
             --url "file://$RUNNER_TEMP/mac/$NAME.dmg" --out "$tap/Casks/dualdesk.rb"
           brew install --cask dualdesk-ci/local/dualdesk
           dualdesk_bin="$(brew --prefix)/bin/dualdesk"
@@ -308,7 +279,7 @@ jobs:
 
   assemble:
     name: SHA256SUMS + notes
-    needs: [meta, python-dist, rust-linux, macos, cask]
+    needs: [meta, rust-linux, macos, cask]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -330,9 +301,7 @@ jobs:
           # per-file .sha256 from release-macos must agree with the bytes
           for s in *.sha256; do sha256sum -c "$s"; done
           rm -f ./*.tar.gz.sha256
-          expected="dualdesk_kvm-$VERSION-py3-none-any.whl
-          dualdesk_kvm-$VERSION.tar.gz
-          dualdesk-$VERSION-x86_64-unknown-linux-musl.tar.gz
+          expected="dualdesk-$VERSION-x86_64-unknown-linux-musl.tar.gz
           dualdesk-$VERSION-aarch64-unknown-linux-musl.tar.gz
           dualdesk-$VERSION-macos-universal.tar.gz
           DualDesk-KVM-$VERSION-macos-universal.dmg
@@ -379,9 +348,9 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo "- Python: \`pip install dualdesk_kvm-$VERSION-py3-none-any.whl\`"
             echo "- Linux (static musl): unpack \`dualdesk-$VERSION-<arch>-unknown-linux-musl.tar.gz\`"
             echo "- macOS: open the .dmg and run \`install.sh\`, or use the Homebrew cask \`dualdesk.rb\` once the tap exists (docs/ci.md)"
+            echo "- From source: \`cargo build --release -p dualdesk-cli\` in \`rust/\`"
             if [ "$SIGNED" != "true" ]; then
               echo
               echo "macOS binaries are ad-hoc signed and not notarized: Gatekeeper will warn. See docs/macos-dmg.md."

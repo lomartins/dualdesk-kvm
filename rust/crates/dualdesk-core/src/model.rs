@@ -1,5 +1,5 @@
-//! Modelo isolado da mesa (port de dualdesk/core.py). Valores sintéticos; nunca
-//! use estes códigos de entrada com hardware.
+//! Isolated desk model (ported from the former Python `core`). Synthetic values; never
+//! use these input codes with hardware.
 
 use crate::Blocked;
 use serde::{Deserialize, Serialize};
@@ -82,7 +82,7 @@ impl Mode {
     }
 }
 
-/// Códigos artificiais, distintos por painel; não são recomendação de porta.
+/// Artificial codes, distinct per panel; not port recommendations.
 pub fn input_code(side: &str, host: Host) -> i64 {
     match (side, host) {
         ("left", Host::Linux) => 101,
@@ -193,8 +193,8 @@ pub fn desired(before: &World, mode: Mode) -> World {
     after
 }
 
-/// Ordem: por lado, liga o layout do dono, troca a entrada, desliga o outro;
-/// depois teclado e mouse. Só as chaves que mudam.
+/// Order: per side, turn on the owner's layout, switch the input, turn off the other;
+/// then keyboard and mouse. Only the keys that change.
 pub fn steps(before: &World, mode: Mode) -> Vec<(String, Value)> {
     let after = desired(before, mode);
     let (l, r) = mode.hosts();
@@ -299,7 +299,7 @@ fn observe(d: &dyn Desk, epoch: u64) -> Result<World, Blocked> {
     Ok(w)
 }
 
-/// Verifica imagens completas antes/depois; nunca compensa outra geração.
+/// Verifies full before/after images; never compensates a different generation.
 pub fn transition(d: &mut dyn Desk, mode: Mode) -> Result<TransitionResult, Blocked> {
     let epoch = d.epoch();
     let initial = observe(d, epoch)?;
@@ -342,7 +342,7 @@ pub fn transition(d: &mut dyn Desk, mode: Mode) -> Result<TransitionResult, Bloc
             let back = (|| -> Result<bool, Abort> {
                 for k in attempted.iter().rev() {
                     let current = observe(d, epoch)?;
-                    // Ack perdido pode significar aplicado OU inalterado; nada além disso.
+                    // A lost ack may mean applied OR unchanged; nothing else.
                     let mut previous = expected.clone();
                     previous.insert(k.clone(), initial[k].clone());
                     if current != expected && current != previous {
