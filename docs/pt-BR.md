@@ -35,6 +35,10 @@ python3 tools/replay.py
 
 `simulated-verified` confirma a leitura do modelo; `hardware_confirmed: false` continua correto. `dualdesk apply split` recusa a ação e sai com código 2. `pipx uninstall dualdesk-kvm` remove a CLI e mantém o diário privado.
 
+## Instalar
+
+Hoje: o wheel da prévia em Python (`pipx install ./dualdesk_kvm-0.1.0a1-py3-none-any.whl`) ou build do Rust a partir do código no Linux. O macOS a partir do código está documentado, mas ainda não foi rodado num Mac. Homebrew e `.dmg` estão planejados e **ainda não estão disponíveis**. Detalhes: [Instalar](install.pt-BR.md) · [Build no macOS](build-macos.pt-BR.md).
+
 ## Evidências e limites
 
 Os testes locais no Linux cobrem os testes unitários, a instalação e o replay. O [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) testa a CLI offline em runners Ubuntu e macOS, sem uma mesa física. Os testes dos observadores de leitura usam dados sintéticos. A troca física não está disponível; não há validação de compatibilidade ou latência de hardware.
