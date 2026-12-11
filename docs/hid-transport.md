@@ -10,7 +10,7 @@
 
 | Piece | Linux | macOS | Proof level |
 |---|---|---|---|
-| Discovery | sysfs `class/hidraw/*/device/{uevent,report_descriptor}`, VID 046d, Bolt/Unifying receiver vs. paired device (wpid) vs. direct BT/USB | IOHIDManager properties (`VendorID`, `ProductID`, `PrimaryUsagePage`, `LocationID`), no `IOHIDDeviceOpen` | Linux: fake sysfs tree in a temp dir. macOS: type-check only |
+| Discovery | sysfs `class/hidraw/*/device/{uevent,report_descriptor}`, VID 046d, Bolt/Unifying receiver vs. paired device (wpid) vs. direct BT/USB | IOHIDManager properties (`VendorID`, `ProductID`, `PrimaryUsagePage`, `LocationID`), no `IOHIDDeviceOpen` | Linux: fake sysfs tree in a temp dir. macOS: type-check on Linux, build + pure tests on CI runners |
 | Open | explicit absolute path, present in discovery, Logitech, HID++ descriptor; then `O_RDWR\|O_NONBLOCK\|O_CLOEXEC`, char-device check, `flock(LOCK_EX\|LOCK_NB)` | same approval rule; `IOHIDDeviceOpen(kIOHIDOptionsTypeNone)` (never Seize) | Linux: temp files, a test-owned pty. macOS: never run |
 | I/O | `poll` with deadline, non-blocking read/write, EOF/EIO/ENODEV = disconnect | `IOHIDDeviceSetReport` + input-report callback on the current run loop | Linux: socketpair SEQPACKET + pty. macOS: never run |
 | `hidpp::Transport` adapter | `ReportTransport`: only well-formed HID++ short/long frames are written; receive wait capped at 2 s; non-HID++ (DJ) reports dropped and counted; replies with a foreign sw_id flagged | same adapter | in-memory script + socketpair with the hidpp fake receiver on a thread |
@@ -20,7 +20,7 @@ Limits that matter at the desk:
 
 * `flock` is **advisory**. It makes a second `dualdesk` fail with `Busy`, but Solaar, the legacy `kvm-switch` and anything else that opens hidraw are not stopped by it. hidraw also delivers every input report to every open handle, so a parallel HID++ client sees our replies and we see theirs. The sw_id check only flags this; it does not prevent it.
 * `set-current-host` has no reply by design. Success means "frame written"; arrival on the other host stays `unverified`. A link drop (0x41 with link-not-established) only proves the device left this receiver.
-* macOS: the adapter was written with a hand-rolled minimal FFI because `io-kit-sys`/`core-foundation` are not in the offline cache. It compiles only on macOS (CI `macos-latest`, not yet run) and was type-checked on Linux with `RUSTFLAGS="--cfg dualdesk_macos_check"`. It was never executed. Input Monitoring (TCC) may be required and shows up as `PermissionDenied`.
+* macOS: the adapter was written with a hand-rolled minimal FFI because `io-kit-sys`/`core-foundation` are not in the offline cache. It compiles only on macOS: `rust.yml` builds it and runs the pure tests (`tests/macos_pure.rs`) on macOS arm64 and Intel runners, and it was type-checked on Linux with `RUSTFLAGS="--cfg dualdesk_macos_check"`. It was never executed against a device. Input Monitoring (TCC) may be required and shows up as `PermissionDenied`.
 
 ### Example plan
 
@@ -85,7 +85,7 @@ Expected: the mouse leaves first, the keyboard 150 ms later; output says `reques
 
 | Parte | Linux | macOS | Nível de prova |
 |---|---|---|---|
-| Descoberta | sysfs `class/hidraw/*/device/{uevent,report_descriptor}`, VID 046d, receptor Bolt/Unifying vs. dispositivo pareado (wpid) vs. BT/USB direto | propriedades do IOHIDManager (`VendorID`, `ProductID`, `PrimaryUsagePage`, `LocationID`), sem `IOHIDDeviceOpen` | Linux: árvore sysfs falsa em diretório temporário. macOS: só type-check |
+| Descoberta | sysfs `class/hidraw/*/device/{uevent,report_descriptor}`, VID 046d, receptor Bolt/Unifying vs. dispositivo pareado (wpid) vs. BT/USB direto | propriedades do IOHIDManager (`VendorID`, `ProductID`, `PrimaryUsagePage`, `LocationID`), sem `IOHIDDeviceOpen` | Linux: árvore sysfs falsa em diretório temporário. macOS: type-check no Linux, build + testes puros nos runners da CI |
 | Abertura | caminho absoluto explícito, presente na descoberta, Logitech, descritor HID++; depois `O_RDWR\|O_NONBLOCK\|O_CLOEXEC`, checagem de char device, `flock(LOCK_EX\|LOCK_NB)` | mesma regra de aprovação; `IOHIDDeviceOpen(kIOHIDOptionsTypeNone)` (nunca Seize) | Linux: arquivos temporários e um pty do teste. macOS: nunca executado |
 | E/S | `poll` com prazo, leitura/escrita não bloqueantes, EOF/EIO/ENODEV = desconexão | `IOHIDDeviceSetReport` + callback de relatório no run loop corrente | Linux: socketpair SEQPACKET + pty. macOS: nunca executado |
 | Adaptador `hidpp::Transport` | `ReportTransport`: só quadros HID++ curtos/longos bem formados são escritos; espera limitada a 2 s; relatórios não HID++ (DJ) descartados e contados; respostas com sw_id alheio sinalizadas | mesmo adaptador | roteiro em memória + socketpair com o receptor falso do hidpp numa thread |
@@ -95,7 +95,7 @@ Limites que importam na mesa:
 
 * `flock` é **consultivo**. Faz um segundo `dualdesk` falhar com `Busy`, mas não impede Solaar, o `kvm-switch` legado nem nada que abra o hidraw. O hidraw ainda entrega cada relatório a todos os handles abertos: um cliente HID++ paralelo vê nossas respostas e nós vemos as dele. A checagem de sw_id só sinaliza; não impede.
 * `set-current-host` não tem resposta por projeto. Sucesso significa "quadro escrito"; a chegada no outro host fica `unverified`. A queda do link (0x41 com link não estabelecido) só prova que o dispositivo saiu deste receptor.
-* macOS: o adaptador usa FFI mínima escrita à mão porque `io-kit-sys`/`core-foundation` não estão no cache offline. Compila só em macOS (CI `macos-latest`, ainda não rodado) e passou por type-check em Linux com `RUSTFLAGS="--cfg dualdesk_macos_check"`. Nunca foi executado. Pode exigir Monitoramento de Entrada (TCC), que aparece como `PermissionDenied`.
+* macOS: o adaptador usa FFI mínima escrita à mão porque `io-kit-sys`/`core-foundation` não estão no cache offline. Compila só em macOS: o `rust.yml` compila e roda os testes puros (`tests/macos_pure.rs`) em runners macOS arm64 e Intel, e passou por type-check em Linux com `RUSTFLAGS="--cfg dualdesk_macos_check"`. Nunca foi executado contra um dispositivo. Pode exigir Monitoramento de Entrada (TCC), que aparece como `PermissionDenied`.
 
 ### Plano de exemplo
 
