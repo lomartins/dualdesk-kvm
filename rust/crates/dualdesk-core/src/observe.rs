@@ -173,12 +173,12 @@ pub fn ddc_input(
 
 pub fn quartz_panel(
     digest: &str,
-    inventory: &mut dyn FnMut() -> Vec<PanelRow>,
+    inventory: &mut dyn FnMut() -> Result<Vec<PanelRow>, Blocked>,
 ) -> Result<Value, Blocked> {
     if !full_digest(digest) {
         return Err(Blocked::new("expected fingerprint of vendor/model/serial"));
     }
-    let rows = inventory();
+    let rows = inventory()?;
     let fp = |r: &PanelRow| {
         let mut raw = Vec::with_capacity(12);
         for n in [r.vendor, r.model, r.serial] {
@@ -194,7 +194,7 @@ pub fn quartz_panel(
     let [row] = found[..] else {
         return Err(refused());
     };
-    if row.builtin || inventory() != rows {
+    if row.builtin || inventory()? != rows {
         return Err(refused());
     }
     Ok(json!({"active": row.active, "asleep": row.asleep, "pixels": [row.wide, row.high]}))

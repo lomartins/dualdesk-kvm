@@ -3,11 +3,13 @@
 
 use crate::handoff;
 use crate::hidplan;
+use crate::probe::Hooks;
 use dualdesk_core::channels::VideoGate;
 use dualdesk_core::drills;
 use dualdesk_core::events;
 use dualdesk_core::ledger::Ledger;
 use dualdesk_core::model::{Mode, SIDES};
+use dualdesk_core::observe;
 use dualdesk_core::wire::{self, COMMAND, LIMIT};
 use dualdesk_core::Blocked;
 use serde_json::{json, Value};
@@ -237,7 +239,7 @@ fn mode_arg(a: &Args) -> Result<Mode, Blocked> {
     }
 }
 
-fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
+fn execute(a: &Args, stdin: &mut dyn Read, hooks: &mut Hooks) -> Result<(String, Value), Blocked> {
     let dir = a.state_dir.clone().unwrap_or_else(|| {
         let base = std::env::var_os("XDG_STATE_HOME")
             .map(PathBuf::from)
@@ -277,14 +279,35 @@ fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
             ))
         }
         "probe-layout" | "probe-input" => {
-            if a.peer.is_some() || !a.consent || a.digest.is_none() {
-                return Err(Blocked::new(
-                    "local explicit consent required for a read-only probe",
-                ));
+            if a.peer.is_some() || !a.consent {
+                return Err(Blocked::new(if op == "probe-input" {
+                    "local explicit consent required for a potentially visible GET"
+                } else {
+                    "local explicit consent required for inventory"
+                }));
             }
-            return Err(Blocked::new(
-                "hardware probes are not available in the Rust preview",
-            ));
+            let Some(digest) = a.digest.as_deref() else {
+                return Err(Blocked::new(if op == "probe-input" {
+                    "usage: probe-input --edid-sha256 HEX --consent-read"
+                } else {
+                    "usage: probe-layout --display-sha256 HEX --consent-read"
+                }));
+            };
+            if op == "probe-input" {
+                let code = observe::ddc_input(digest, &hooks.drm_root, &mut *hooks.ddc)?;
+                json!({
+                    "status": "observed-input",
+                    "input_code": code,
+                    "source": "hardware-read-only",
+                    "hardware_confirmed": false,
+                })
+            } else {
+                let mut v = observe::quartz_panel(digest, &mut *hooks.inventory)?;
+                v["status"] = json!("observed-layout");
+                v["source"] = json!("hardware-read-only");
+                v["hardware_confirmed"] = json!(false);
+                v
+            }
         }
         "handoff" => {
             let usage = "usage: handoff (--dry-run|--apply) <plan.json>";
@@ -379,9 +402,14 @@ fn execute(a: &Args, stdin: &mut dyn Read) -> Result<(String, Value), Blocked> {
     Ok((op, result))
 }
 
-/// Executa a CLI; devolve (código de saída, JSON impresso).
+/// Runs the CLI against the real system; returns (exit code, printed JSON).
 pub fn run(argv: &[String], stdin: &mut dyn Read) -> (i32, Value) {
-    match parse(argv).and_then(|a| execute(&a, stdin)) {
+    run_with(argv, stdin, &mut Hooks::system())
+}
+
+/// Same as [`run`] with injectable probe hooks (tests use fakes).
+pub fn run_with(argv: &[String], stdin: &mut dyn Read, hooks: &mut Hooks) -> (i32, Value) {
+    match parse(argv).and_then(|a| execute(&a, stdin, hooks)) {
         Ok((op, result)) => {
             let st = result.get("status").and_then(Value::as_str);
             let fenced = matches!(

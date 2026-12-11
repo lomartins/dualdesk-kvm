@@ -510,3 +510,24 @@ thread 'toggle_moves_to_the_other_host_and_refuses_when_unknown' (66215) panicke
 ```
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
+
+### RED — cli: probe-input/probe-layout hooks and read_tool runner
+
+`cargo test --offline -p dualdesk-cli --test probes` → exit 101
+
+```
+test read_tool_accepts_only_clean_exit_zero_within_the_deadline ... FAILED
+test read_tool_scrubs_the_environment ... FAILED
+thread 'read_tool_accepts_only_clean_exit_zero_within_the_deadline' (77408) panicked at crates/dualdesk-cli/src/probe.rs:38:5:
+thread 'read_tool_scrubs_the_environment' (77409) panicked at crates/dualdesk-cli/src/probe.rs:38:5:
+test result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p dualdesk-cli --test probes`
+```
+
+### GREEN — cli: probes and read_tool
+
+`cargo test --offline -p dualdesk-cli --test probes` → exit 0
+
+```
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+```

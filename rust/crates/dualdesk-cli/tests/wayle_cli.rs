@@ -6,7 +6,12 @@ use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
+/// Serialises tests: executing a just-written script races with forks in
+/// sibling test threads (ETXTBSY).
+static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn wayle(path: &std::path::Path, args: &[&str]) -> (i32, String, String) {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let o = Command::new(env!("CARGO_BIN_EXE_dualdesk"))
         .arg("wayle")
         .args(args)
@@ -21,6 +26,7 @@ fn wayle(path: &std::path::Path, args: &[&str]) -> (i32, String, String) {
 }
 
 fn fake_switch(body: &str) -> tempfile::TempDir {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tempfile::tempdir().unwrap();
     let f = d.path().join("kvm-switch");
     std::fs::write(&f, format!("#!/bin/sh\n{body}\n")).unwrap();

@@ -15,4 +15,5 @@ pub mod error;
 pub mod hidraw;
 #[cfg(any(target_os = "macos", dualdesk_macos_check))]
 pub mod macos;
+pub mod quartz;
 pub mod transport;
