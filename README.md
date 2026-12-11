@@ -37,6 +37,6 @@ python3 tools/replay.py        # two synthetic arrivals, temporary ledger
 
 ## Evidence and limits
 
-The local Linux checks cover 29 unit tests, installation and replay. [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) checks the offline CLI on Ubuntu and macOS runners, not a physical desk. The read-only observers use synthetic fixtures in tests. Physical switching is unavailable; hardware compatibility and latency are unverified.
+The local Linux checks cover the unit tests, installation and replay. [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) checks the offline CLI on Ubuntu and macOS runners, not a physical desk. The read-only observers use synthetic fixtures in tests. Physical switching is unavailable; hardware compatibility and latency are unverified.
 
 [Operator guide and recovery](docs/operations.md) · [Reproduce the checks](STATUS.md) · [Origins and third-party notices](ORIGINS.md)

@@ -2,12 +2,12 @@
 
 [GitHub prerelease](https://github.com/lomartins/dualdesk-kvm/releases/tag/v0.1.0a1) · [CI results](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) · [License and origins](ORIGINS.md) · [Guia em português](docs/pt-BR.md)
 
-This preview covers simulation and permission/safety modeling. Local checks ran on Linux. The GitHub Actions matrix exercises the offline CLI on Ubuntu and macOS with Python 3.10 and 3.13; see the run page for results. Neither checks a physical Mac, HID device, DDC GET/SET, compositor, KVM endpoint or Deskflow session. Windows is not supported as an agent. Physical switching is unavailable and hardware latency is unknown.
+This preview covers simulation and permission/safety modeling. Local checks ran on Linux. The GitHub Actions matrix (`ci.yml`) exercises the offline Python CLI on Ubuntu with Python 3.10 to 3.14 and on macOS with 3.10 and 3.14, and the Rust core on Linux, macOS arm64 and macOS Intel; see the run page for results. Neither checks a physical Mac, HID device, DDC GET/SET, compositor, KVM endpoint or Deskflow session. Windows is not supported as an agent. Physical switching is unavailable and hardware latency is unknown.
 
 ## Reproduce from a checkout
 
 ```sh
-python3 -B -m unittest discover -s tests -v  # 29 tests
+python3 -B -m unittest discover -s tests -v
 python3 -m venv .venv
 .venv/bin/python -m pip install .
 .venv/bin/dualdesk doctor

@@ -22,13 +22,17 @@ is a small shell that says so and can run the installer. It has no icon.
 
 Output names: `DualDesk-KVM-<version>-macos-universal.dmg` and
 `DualDesk-KVM-<version>-macos-universal.dmg.sha256` (`<sha256>  <file>`, the
-format `shasum -a 256 -c` reads). `<version>` comes from `rust/Cargo.toml`
-(`0.1.0-alpha.1` today).
+format `shasum -a 256 -c` reads). In CI and releases `<version>` is the PEP 440
+version from `pyproject.toml` (`0.1.0a1` today, checked against `rust/Cargo.toml`
+by `scripts/release/version.py`). A local `build-dmg.sh` run without
+`--version` or `DUALDESK_VERSION` uses the SemVer from `rust/Cargo.toml`
+(`0.1.0-alpha.1`).
 
 ### Route 1: GitHub Actions (official)
 
-`.github/workflows/release-macos.yml` runs on `macos-latest` for pushes to
-`main` and `feature/**`, for tags `v*`, and by hand (`workflow_dispatch`):
+`.github/workflows/release-macos.yml` runs on `macos-latest` for pull requests
+that touch `scripts/macos/**`, `scripts/linux/**` or the workflow itself, by
+hand (`workflow_dispatch`), and inside `release.yml` (`workflow_call`):
 
 1. `cargo test --workspace --locked`;
 2. `scripts/macos/build-dmg.sh` (two `cargo build --release` runs, `lipo`,
@@ -45,9 +49,11 @@ First run (48677114307, macOS 26.7.2 arm64, rustc 1.100.1): all tests green,
 `minos 11.0`, ad-hoc signatures valid, `spctl` rejected (expected), the
 `x86_64` slice ran under Rosetta, install/uninstall ok, 1 809 495 bytes.
 
-Only a tag `v<version>` that matches `rust/Cargo.toml` attaches the two files
-to the GitHub release. If that release does not exist, the workflow creates it
-as a **draft**; publishing is a manual step. Download an artifact with:
+This workflow never creates or edits a GitHub release. Only `release.yml`,
+started by a tag `v<version>` that matches `pyproject.toml` and
+`rust/Cargo.toml`, attaches the `.dmg` to a **draft** release; publishing is a
+manual step (see [docs/ci.md](ci.md#cutting-a-release)). Download an artifact
+with:
 
 ```sh
 gh run download <run-id> -R lomartins/dualdesk-kvm -n dualdesk-macos-dmg-<commit>
@@ -142,27 +148,12 @@ physical Mac desk; the CI runners have no such hardware.
 
 ### Homebrew cask
 
-When a release exists, a cask (in a personal tap, e.g.
-`lomartins/homebrew-tap`) points at the release asset:
-
-```ruby
-cask "dualdesk-kvm" do
-  version "0.1.0-alpha.1"
-  sha256 "<first field of DualDesk-KVM-0.1.0-alpha.1-macos-universal.dmg.sha256>"
-
-  url "https://github.com/lomartins/dualdesk-kvm/releases/download/v#{version}/DualDesk-KVM-#{version}-macos-universal.dmg"
-  name "DualDesk KVM"
-  desc "Plan and simulate two-monitor switching between Linux and macOS (CLI preview)"
-  homepage "https://github.com/lomartins/dualdesk-kvm"
-
-  depends_on macos: ">= :big_sur"
-  binary "dualdesk"
-end
-```
-
-Take the `sha256` from the release's `.sha256` file, not from a branch
-artifact: every build has a different hash. Unsigned casks are also subject to
-Gatekeeper.
+`scripts/release/make-cask.py` generates `Casks/dualdesk.rb` (cask
+`dualdesk`, PEP 440 version, sha256 of the release `.dmg`) and `release.yml`
+attaches it to the draft release as `dualdesk.rb`, after installing it from a
+throwaway local tap on a macOS runner. The tap `lomartins/homebrew-dualdesk`
+does not exist yet; see [docs/ci.md](ci.md#homebrew-tap-not-created). Unsigned
+casks are also subject to Gatekeeper.
 
 ---
 
@@ -187,13 +178,16 @@ imagem é uma casca pequena que diz isso e pode rodar o instalador. Não tem
 
 Nomes de saída: `DualDesk-KVM-<versão>-macos-universal.dmg` e
 `DualDesk-KVM-<versão>-macos-universal.dmg.sha256` (`<sha256>  <arquivo>`, o
-formato que `shasum -a 256 -c` lê). A versão vem de `rust/Cargo.toml`
-(`0.1.0-alpha.1` hoje).
+formato que `shasum -a 256 -c` lê). Na CI e nos releases a versão é a PEP 440
+do `pyproject.toml` (`0.1.0a1` hoje, conferida contra o `rust/Cargo.toml` por
+`scripts/release/version.py`). Um `build-dmg.sh` local sem `--version` nem
+`DUALDESK_VERSION` usa o SemVer do `rust/Cargo.toml` (`0.1.0-alpha.1`).
 
 ### Rota 1: GitHub Actions (oficial)
 
-`.github/workflows/release-macos.yml` roda em `macos-latest` em push para
-`main` e `feature/**`, em tags `v*` e manualmente (`workflow_dispatch`):
+`.github/workflows/release-macos.yml` roda em `macos-latest` em pull requests
+que mexem em `scripts/macos/**`, `scripts/linux/**` ou no próprio workflow,
+manualmente (`workflow_dispatch`) e dentro do `release.yml` (`workflow_call`):
 
 1. `cargo test --workspace --locked`;
 2. `scripts/macos/build-dmg.sh` (dois `cargo build --release`, `lipo`, teste
@@ -211,9 +205,10 @@ duas fatias com `minos 11.0`, assinaturas ad-hoc válidas, `spctl` rejeitou
 (esperado), a fatia `x86_64` rodou no Rosetta, instalar/desinstalar ok,
 1 809 495 bytes.
 
-Só uma tag `v<versão>` igual à de `rust/Cargo.toml` anexa os dois arquivos ao
-release do GitHub. Se o release não existir, o workflow cria um **rascunho**;
-publicar é passo manual. Para baixar um artifact:
+Este workflow nunca cria nem edita release do GitHub. Só o `release.yml`,
+disparado por uma tag `v<versão>` igual à do `pyproject.toml` e do
+`rust/Cargo.toml`, anexa o `.dmg` a um release em **rascunho**; publicar é
+passo manual (veja [docs/ci.md](ci.md#pt-br)). Para baixar um artifact:
 
 ```sh
 gh run download <run-id> -R lomartins/dualdesk-kvm -n dualdesk-macos-dmg-<commit>
@@ -310,23 +305,9 @@ com Mac; os runners de CI não têm esse hardware.
 
 ### Cask do Homebrew
 
-Quando existir release, um cask (num tap próprio, por exemplo
-`lomartins/homebrew-tap`) aponta para o asset do release:
-
-```ruby
-cask "dualdesk-kvm" do
-  version "0.1.0-alpha.1"
-  sha256 "<primeiro campo de DualDesk-KVM-0.1.0-alpha.1-macos-universal.dmg.sha256>"
-
-  url "https://github.com/lomartins/dualdesk-kvm/releases/download/v#{version}/DualDesk-KVM-#{version}-macos-universal.dmg"
-  name "DualDesk KVM"
-  desc "Plan and simulate two-monitor switching between Linux and macOS (CLI preview)"
-  homepage "https://github.com/lomartins/dualdesk-kvm"
-
-  depends_on macos: ">= :big_sur"
-  binary "dualdesk"
-end
-```
-
-Pegue o `sha256` do `.sha256` do release, não de um artifact de branch: cada
-build tem hash diferente. Casks sem assinatura também passam pelo Gatekeeper.
+O `scripts/release/make-cask.py` gera o `Casks/dualdesk.rb` (cask `dualdesk`,
+versão PEP 440, sha256 do `.dmg` do release) e o `release.yml` anexa o arquivo
+ao release em rascunho como `dualdesk.rb`, depois de instalá-lo a partir de um
+tap local descartável num runner macOS. O tap `lomartins/homebrew-dualdesk`
+ainda não existe; veja [docs/ci.md](ci.md#pt-br). Casks sem assinatura também
+passam pelo Gatekeeper.

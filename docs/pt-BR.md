@@ -37,7 +37,7 @@ python3 tools/replay.py
 
 ## Evidências e limites
 
-Os testes locais no Linux cobrem 29 testes unitários, instalação e replay. O [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) testa a CLI offline em runners Ubuntu e macOS, sem uma mesa física. Os testes dos observadores de leitura usam dados sintéticos. A troca física não está disponível; não há validação de compatibilidade ou latência de hardware.
+Os testes locais no Linux cobrem os testes unitários, a instalação e o replay. O [GitHub Actions](https://github.com/lomartins/dualdesk-kvm/actions/workflows/ci.yml) testa a CLI offline em runners Ubuntu e macOS, sem uma mesa física. Os testes dos observadores de leitura usam dados sintéticos. A troca física não está disponível; não há validação de compatibilidade ou latência de hardware.
 
 [Guia de operação e recuperação](operations.md) · [Como reproduzir os testes](../STATUS.md) · [Origens e avisos de terceiros](../ORIGINS.md)
 
